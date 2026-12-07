@@ -61,7 +61,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
       // ==========================================================================
-    // 4. КОЛЕСО ЖЕЛАНИЙ (ЦЕНТРИРОВАННОЕ - 200px + ПЛАТНЫЕ ВРАЩЕНИЯ + ПРИЗ 20 ЗВЕЗД)
+    // 4. КОЛЕСО ЖЕЛАНИЙ (260px, чёткий canvas под DPR + платные вращения)
     // ==========================================================================
     const btnOpenWheel = document.getElementById("btn-open-wheel");
     const btnCloseWheel = document.getElementById("btn-close-wheel");
@@ -273,45 +273,164 @@ document.addEventListener("DOMContentLoaded", () => {
     const numSectors = prizes.length;
     const arcSize = (2 * Math.PI) / numSectors;
 
+    const WHEEL_MAX_SIZE = 260;
+    const WHEEL_FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+
+    function wheelLook(prize) {
+        if (prize.type === "stars") {
+            return prize.value >= 20
+                ? { inner: "#e9ff7a", outer: "#b3e000", ink: "#0b0c0e", icon: "⭐", label: String(prize.value), small: false }
+                : { inner: "#2ee6c0", outer: "#0b8f7a", ink: "#03140f", icon: "⭐", label: String(prize.value), small: false };
+        }
+        if (prize.type === "coins") {
+            return { inner: "#2d3646", outer: "#1b2230", ink: "#eef2fa", icon: "💰", label: String(prize.value), small: false };
+        }
+        return { inner: "#1c212a", outer: "#111419", ink: "#868f9f", icon: "🍀", label: "Пусто", small: true };
+    }
+
+    function wheelCssSize() {
+        const wrap = canvas && canvas.parentElement;
+        const avail = wrap ? wrap.clientWidth : 0;
+        if (!avail) return WHEEL_MAX_SIZE;
+        return Math.max(190, Math.min(WHEEL_MAX_SIZE, Math.round(avail)));
+    }
+
+    function setupWheelCanvas() {
+        if (!canvas || !ctx) return;
+        const size = wheelCssSize();
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        canvas.style.width = size + "px";
+        canvas.style.height = size + "px";
+        const px = Math.round(size * dpr);
+        if (canvas.width !== px || canvas.height !== px) {
+            canvas.width = px;
+            canvas.height = px;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        canvas.dataset.size = String(size);
+    }
+
     function drawWheel() {
         if (!canvas || !ctx) return;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        const cx = canvas.width / 2;
-        const cy = canvas.height / 2;
-        const radius = canvas.width / 2 - 4;
+        setupWheelCanvas();
+        const size = Number(canvas.dataset.size) || WHEEL_MAX_SIZE;
+        ctx.clearRect(0, 0, size, size);
 
+        const cx = size / 2;
+        const cy = size / 2;
+        const R = size / 2 - 2;
+        const ringWidth = size * 0.04;
+        const rSectors = R - ringWidth - 3;
+        const hub = size * 0.115;
+
+        // Обод
+        const rim = ctx.createLinearGradient(0, cy - R, 0, cy + R);
+        rim.addColorStop(0, "#3c4353");
+        rim.addColorStop(0.5, "#161a21");
+        rim.addColorStop(1, "#2c3241");
+        ctx.beginPath();
+        ctx.arc(cx, cy, R - ringWidth / 2, 0, Math.PI * 2);
+        ctx.lineWidth = ringWidth;
+        ctx.strokeStyle = rim;
+        ctx.stroke();
+
+        // Секторы
         for (let i = 0; i < numSectors; i++) {
-            const angle = i * arcSize;
-            
-            ctx.beginPath();
-            ctx.fillStyle = prizes[i].color;
-            ctx.moveTo(cx, cy);
-            ctx.arc(cx, cy, radius, angle, angle + arcSize);
-            ctx.lineTo(cx, cy);
-            ctx.fill();
-            ctx.strokeStyle = "#242933";
-            ctx.lineWidth = 2;
-            ctx.stroke();
+            const look = wheelLook(prizes[i]);
+            const a0 = i * arcSize;
+            const a1 = a0 + arcSize;
+            const grad = ctx.createRadialGradient(cx, cy, hub, cx, cy, rSectors);
+            grad.addColorStop(0, look.inner);
+            grad.addColorStop(1, look.outer);
 
-            ctx.save();
-            ctx.translate(cx, cy);
-            ctx.rotate(angle + arcSize / 2);
-            ctx.textAlign = "right";
-            ctx.textBaseline = "middle";
-            ctx.fillStyle = prizes[i].color === "#ccff00" ? "#000000" : "#ffffff";
-            ctx.font = "bold 11px sans-serif";
-            ctx.fillText(prizes[i].text, radius - 15, 0);
-            ctx.restore();
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, rSectors, a0, a1);
+            ctx.closePath();
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.lineWidth = Math.max(1.5, size * 0.006);
+            ctx.strokeStyle = "#0b0c0e";
+            ctx.stroke();
         }
 
+        // Лампочки на ободе
+        for (let i = 0; i < numSectors; i++) {
+            const a = i * arcSize;
+            const bx = cx + Math.cos(a) * (R - ringWidth / 2);
+            const by = cy + Math.sin(a) * (R - ringWidth / 2);
+            ctx.beginPath();
+            ctx.arc(bx, by, Math.max(1.6, size * 0.0075), 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(204, 255, 0, 0.9)";
+            ctx.fill();
+        }
+
+        // Иконки и подписи
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < numSectors; i++) {
+            const look = wheelLook(prizes[i]);
+            const mid = i * arcSize + arcSize / 2;
+
+            const ix = cx + Math.cos(mid) * rSectors * 0.76;
+            const iy = cy + Math.sin(mid) * rSectors * 0.76;
+            ctx.font = `${Math.round(size * 0.078)}px ${WHEEL_FONT}`;
+            ctx.fillStyle = look.ink;
+            ctx.fillText(look.icon, ix, iy);
+
+            const lx = cx + Math.cos(mid) * rSectors * 0.5;
+            const ly = cy + Math.sin(mid) * rSectors * 0.5;
+            ctx.font = `700 ${Math.round(size * (look.small ? 0.047 : 0.058))}px ${WHEEL_FONT}`;
+            ctx.fillStyle = look.ink;
+            ctx.fillText(look.label, lx, ly);
+        }
+
+        // Блик
+        ctx.save();
         ctx.beginPath();
-        ctx.arc(cx, cy, 14, 0, 2 * Math.PI);
+        ctx.arc(cx, cy, rSectors, 0, Math.PI * 2);
+        ctx.clip();
+        const gloss = ctx.createLinearGradient(0, cy - rSectors, 0, cy + rSectors * 0.35);
+        gloss.addColorStop(0, "rgba(255, 255, 255, 0.12)");
+        gloss.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = gloss;
+        ctx.fillRect(cx - rSectors, cy - rSectors, rSectors * 2, rSectors * 2);
+        ctx.restore();
+
+        // Внутренний контур
+        ctx.beginPath();
+        ctx.arc(cx, cy, rSectors, 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(1.5, size * 0.007);
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+        ctx.stroke();
+
+        // Ступица
+        const hubGrad = ctx.createRadialGradient(cx - hub * 0.4, cy - hub * 0.5, 2, cx, cy, hub);
+        hubGrad.addColorStop(0, "#242a35");
+        hubGrad.addColorStop(1, "#0d0f14");
+        ctx.beginPath();
+        ctx.arc(cx, cy, hub, 0, Math.PI * 2);
+        ctx.fillStyle = hubGrad;
+        ctx.fill();
+        ctx.lineWidth = Math.max(2, size * 0.01);
+        ctx.strokeStyle = "#ccff00";
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, hub * 0.6, 0, Math.PI * 2);
         ctx.fillStyle = "#ccff00";
         ctx.fill();
-        ctx.strokeStyle = "#242933";
-        ctx.lineWidth = 2;
-        ctx.stroke();
+
+        ctx.fillStyle = "#0b0c0e";
+        ctx.font = `800 ${Math.round(size * 0.055)}px ${WHEEL_FONT}`;
+        ctx.fillText("★", cx, cy + size * 0.003);
     }
+
+    let wheelResizeTimer = null;
+    window.addEventListener("resize", () => {
+        clearTimeout(wheelResizeTimer);
+        wheelResizeTimer = setTimeout(drawWheel, 150);
+    });
 
     drawWheel();
     syncDailySpins();
@@ -348,6 +467,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             renderSpins();
             updateSpinButtonState();
+            drawWheel();
         });
     }
 
@@ -385,8 +505,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function wheelPrizeText(prize) {
-        if (prize.type === "coins") return "Вы выиграли: " + prize.text + " 💰";
-        if (prize.type === "stars") return "УРА! Вы выиграли: " + prize.text + " ⭐";
+        if (prize.type === "coins") return "Вы выиграли: " + prize.text;
+        if (prize.type === "stars") return "УРА! Вы выиграли: " + prize.text;
         return "В этот раз пусто. Попробуй еще! 🍀";
     }
 
@@ -484,10 +604,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 
                 if (prize.type === "coins") {
                     addCoins(prize.value);
-                    if (wheelStatusText) wheelStatusText.textContent = `Вы выиграли: ${prize.text}! 💰`;
+                    if (wheelStatusText) wheelStatusText.textContent = `Вы выиграли: ${prize.text}`;
                 } else if (prize.type === "stars") {
                     addStars(prize.value);
-                    if (wheelStatusText) wheelStatusText.textContent = `УРА! Вы выиграли ЗВЕЗДУ: ${prize.text}! ⭐`;
+                    if (wheelStatusText) wheelStatusText.textContent = `УРА! Вы выиграли: ${prize.text}`;
                 } else {
                     if (wheelStatusText) wheelStatusText.textContent = "В этот раз пусто. Попробуй еще! 🍀";
                 }

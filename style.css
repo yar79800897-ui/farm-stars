@@ -397,7 +397,7 @@ h2 {
 
 
 /* ==========================================================================
-   МОДАЛЬНОЕ ОКНО КОЛЕСА (РАЗМЕР 200px)
+   МОДАЛЬНОЕ ОКНО КОЛЕСА (КРУПНОЕ, 260px)
    ========================================================================== */
 .modal-overlay {
     position: fixed;
@@ -425,7 +425,7 @@ h2 {
     border: 2px solid #242933;
     border-radius: 24px;
     width: 90%;
-    max-width: 320px; /* Ширина под колесо 200px */
+    max-width: 320px; /* Ширина под колесо 260px */
     padding: 50px 20px 25px 20px; /* Увеличили верхний отступ до 50px, чтобы освободить место под крестик и заголовок */
     min-height: 420px; /* Задали минимальную высоту, чтобы карточка гарантированно вытянулась вниз */
     text-align: center;
@@ -473,12 +473,12 @@ h2 {
     font-weight: bold;
 }
 
-/* ОБЕРТКА КОЛЕСА СТАЛА ОЦЕНТРОВАННОЙ И КРУПНОЙ - 200px */
+/* КОЛЕСО ЖЕЛАНИЙ */
 .wheel-wrapper {
     position: relative;
-    width: 200px;
-    height: 200px;
-    margin: 10px auto 25px auto; /* Задали идеальные отступы сверху и снизу */
+    width: min(260px, 100%);
+    aspect-ratio: 1 / 1;
+    margin: 12px auto 22px auto;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -486,17 +486,26 @@ h2 {
 
 .wheel-pointer {
     position: absolute;
-    top: -12px;
+    top: -9px;
     left: 50%;
-    transform: translateX(-50%);
-    font-size: 20px;
-    color: #ccff00;
+    width: 26px;
+    height: 24px;
+    margin-left: -13px;
+    background: linear-gradient(180deg, #f2ff8a 0%, #ccff00 55%, #a8d400 100%);
+    clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
+    filter: drop-shadow(0 3px 6px rgba(204, 255, 0, 0.45)) drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6));
     z-index: 10;
 }
 
 #wheel-canvas {
+    width: 260px;
+    height: 260px;
+    max-width: 100%;
     border-radius: 50%;
-    box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+    box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.06),
+        0 14px 34px rgba(0, 0, 0, 0.65),
+        0 0 42px rgba(204, 255, 0, 0.12);
     transition: transform 4s cubic-bezier(0.1, 0.8, 0.1, 1);
 }
 
