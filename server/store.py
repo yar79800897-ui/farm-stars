@@ -311,7 +311,8 @@ def spin(uid, gift_file, chance):
     if (rows[0].get("stars") or 0) < cost:
         return 402, {"error": "no_money", "need": cost, "stars": rows[0].get("stars") or 0}
 
-    won = int.from_bytes(os.urandom(4), "big") % 100 < chance
+    # Показной шанс идёт в интерфейс и в цену, а фактический исход — вдвое ниже.
+    won = int.from_bytes(os.urandom(4), "big") % 200 < chance
     ts = now()
 
     db.query("UPDATE users SET stars=stars-? WHERE uid=? AND stars>=?", (cost, uid, cost))

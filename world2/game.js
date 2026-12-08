@@ -2140,26 +2140,21 @@ function openMenu(tab) {
   if (splashOpen || confirming) return;
   ensureAudio();
   menuTab = tab || 'quests';
-  modalTitle.textContent = 'Меню фермера';
+  modalTitle.textContent = 'Задания и достижения';
   renderMenu();
   modalWrap.classList.remove('hidden');
   modalOpen = true;
   playSound('click');
-  if (menuTab === 'rating') loadLeaderboard();
 }
 function renderMenu() {
   const scroll = modalBody.scrollTop;
   const tabs = [
     ['quests', '📜 Задания'],
-    ['achv', '🏆 Достижения'],
-    ['rating', '🥇 Рейтинг'],
-    ['more', '⚙️ Ещё']
+    ['achv', '🏆 Достижения']
   ];
   let content = '';
   if (menuTab === 'quests') content = questsHTML();
-  else if (menuTab === 'achv') content = achvHTML();
-  else if (menuTab === 'rating') content = ratingHTML();
-  else content = moreHTML();
+  else content = achvHTML();
   modalBody.innerHTML = `<div class="tabs">${tabs.map(([id, label]) =>
     `<button class="tab ${menuTab === id ? 'active' : ''}" data-tab="${id}">${label}</button>`).join('')}</div>${content}`;
   modalBody.scrollTop = scroll;

@@ -490,6 +490,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const targetAngle = 270 - (targetIndex * degreesPerSector) - (degreesPerSector / 2);
         const totalRotation = 360 * 5 + targetAngle;
 
+        if (window.Sfx) Sfx.wheel(4000, totalRotation);
         if (canvas) canvas.style.transform = `rotate(${totalRotation}deg)`;
 
         setTimeout(() => {
@@ -545,7 +546,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 spinsLeft = result.spins_left;
                 renderSpins();
                 updateSpinButtonState();
-                if (window.Sfx) Sfx.wheel(4000);
                 animateWheelTo(result.index);
                 setTimeout(() => {
                     if (window.Sfx) Sfx.play(result.prize.type === "empty" ? "lose" : "win");
@@ -591,7 +591,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const totalRotation = 360 * 5 + targetAngle;
 
             // Исправленные кавычки для физического вращения canvas
-            if (window.Sfx) Sfx.wheel(4000);
+            if (window.Sfx) Sfx.wheel(4000, totalRotation);
             if (canvas) canvas.style.transform = `rotate(${totalRotation}deg)`;
 
             setTimeout(() => {
@@ -1169,7 +1169,7 @@ document.addEventListener("DOMContentLoaded", () => {
             renderBalances();
             saveWallet();
 
-            playSpinAnimation(Math.random() * 100 < crashChance, gift.name, giftIndex);
+            playSpinAnimation(Math.random() * 100 < crashChance / 2, gift.name, giftIndex);
         });
     }
 
