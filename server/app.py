@@ -125,6 +125,11 @@ class Handler(BaseHTTPRequestHandler):
             status_filter = (query or {}).get("status", [""])[0] or None
             return self._json(200, {"items": store.admin_withdrawals(status_filter)})
 
+        if path == "/api/admin/stats":
+            if not self._admin_ok():
+                return self._json(403, {"error": "forbidden"})
+            return self._json(200, store.admin_stats())
+
         if path == "/api/diag":
             try:
                 store.ensure_user("diag:probe", "Диагностика", "")

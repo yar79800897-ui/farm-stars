@@ -480,6 +480,38 @@ def admin_withdrawals(status_filter=None):
     return [dict(row) for row in rows]
 
 
+def admin_stats():
+    db = backend()
+    users = db.query("SELECT COUNT(*) AS n FROM users")
+    spins = db.query(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(cost), 0) AS spent, COALESCE(SUM(won), 0) AS wins FROM spins")
+    paid = db.query(
+        "SELECT COUNT(*) AS n, COALESCE(SUM(stars), 0) AS stars FROM invoices WHERE status='paid'")
+    wd = db.query(
+        "SELECT status, COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amount "
+        "FROM withdrawals GROUP BY status")
+    top = db.query(
+        "SELECT s.uid, MAX(u.name) AS name, MAX(u.username) AS username, "
+        "SUM(s.cost) AS spent, COUNT(*) AS spins "
+        "FROM spins s LEFT JOIN users u ON u.uid = s.uid "
+        "GROUP BY s.uid ORDER BY spent DESC LIMIT 20")
+
+    spin_row = spins[0] if spins else {}
+    paid_row = paid[0] if paid else {}
+    return {
+        "users": (users[0].get("n") if users else 0) or 0,
+        "spins": spin_row.get("n") or 0,
+        "stars_spent": spin_row.get("spent") or 0,
+        "wins": spin_row.get("wins") or 0,
+        "deposits": {
+            "count": paid_row.get("n") or 0,
+            "stars": paid_row.get("stars") or 0,
+        },
+        "withdrawals": [dict(row) for row in wd],
+        "top": [dict(row) for row in top],
+    }
+
+
 def admin_decide(wid, action, admin, note=None, ref=None):
     try:
         wid = int(wid)

@@ -47,7 +47,15 @@
     .card .acts input { flex: 1 1 120px; padding: 7px 9px; font-size: 13px; }
     .card .acts button { padding: 7px 12px; font-size: 13px; }
     .status { font-size: 12px; color: #ccff00; min-height: 16px; margin-bottom: 8px; }
-    .empty { color: #8e9297; font-size: 13px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+    .stat { background: #13151a; border: 1px solid #242933; border-radius: 14px; padding: 10px 12px; }
+    .stat .v { font-size: 20px; font-weight: 900; color: #ccff00; }
+    .stat .k { font-size: 11px; color: #8e9297; margin-top: 2px; }
+    h2 { font-size: 15px; margin: 16px 0 8px; }
+    table.top { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.top th, table.top td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #1f232b; }
+    table.top th { color: #8e9297; font-weight: 600; }
+    table.top td.spent { color: #ccff00; font-weight: 700; }    .empty { color: #8e9297; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -63,6 +71,10 @@
     <button id="load" class="ok">Показать</button>
 </div>
 <p class="status" id="status"></p>
+<div class="stats" id="stats"></div>
+<h2>Кто сколько потратил</h2>
+<div id="top"></div>
+<h2>Заявки на вывод</h2>
 <div id="list"></div>
 
 <script>
@@ -152,11 +164,60 @@
         }
     }
 
+    var statsEl = document.getElementById('stats');
+    var topEl = document.getElementById('top');
+
+    function nfmt(value) {
+        return Number(value || 0).toLocaleString('ru-RU');
+    }
+
+    function renderStats(data) {
+        if (!statsEl || !topEl) return;
+        var wd = {};
+        (data.withdrawals || []).forEach(function (w) { wd[w.status] = w; });
+
+        var tiles = [
+            ['Пользователей', nfmt(data.users)],
+            ['Потрачено ⭐', nfmt(data.stars_spent)],
+            ['Спинов (краш)', nfmt(data.spins)],
+            ['Выигрышей', nfmt(data.wins)],
+            ['Пополнений', nfmt((data.deposits || {}).stars) + ' ⭐'],
+            ['На проверке', nfmt((wd.requested || {}).n) + ' заявок']
+        ];
+        statsEl.innerHTML = tiles.map(function (t) {
+            return '<div class="stat"><div class="v">' + t[1] + '</div><div class="k">' + t[0] + '</div></div>';
+        }).join('');
+
+        var rows = data.top || [];
+        if (!rows.length) {
+            topEl.innerHTML = '<p class="empty">Пока никто не крутил краш</p>';
+            return;
+        }
+        var html = '<table class="top"><tr><th>Игрок</th><th>Потрачено</th><th>Спинов</th></tr>';
+        rows.forEach(function (r) {
+            var who = r.name || r.username || r.uid;
+            html += '<tr><td>' + who + '<br><span class="uid">' + r.uid + '</span></td>' +
+                '<td class="spent">' + nfmt(r.spent) + ' ⭐</td><td>' + nfmt(r.spins) + '</td></tr>';
+        });
+        topEl.innerHTML = html + '</table>';
+    }
+
+    async function loadStats() {
+        if (!tokenInput.value) return;
+        try {
+            var res = await fetch('/api/admin/stats', { headers: headers() });
+            if (!res.ok) return;
+            renderStats(await res.json());
+        } catch (error) {
+            // статистика не критична для выдачи
+        }
+    }
     async function load() {
         if (!tokenInput.value) { say('Введите ADMIN_TOKEN', true); return; }
         localStorage.setItem('adminToken', tokenInput.value);
         say('Загружаю...');
         list.innerHTML = '';
+        loadStats();
         try {
             var res = await fetch('/api/admin/withdrawals?status=' + encodeURIComponent(filter.value), { headers: headers() });
             if (res.status === 403) { say('Токен не подошёл', true); return; }
