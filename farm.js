@@ -978,14 +978,6 @@
         }
     }
 
-    function penSound(pen) {
-        if (pen.id === "chicken") return "chicken";
-        if (pen.id === "cow") return "cow";
-        if (pen.id === "pig") return "pig";
-        if (pen.id === "sheep" || pen.id === "goat") return "sheep";
-        if (pen.id === "bee") return "bee";
-        return "collect";
-    }
 
     function startPen(pen) {
         const st = penState(pen);
@@ -995,7 +987,6 @@
         st.hungerAt = st.readyAt;
         save();
         updateUI();
-        sfx(penSound(pen));
         setStatus(pen.title + ": " + pen.feedText + " — " + formatLeft(pen.growMs), "#8e9297");
     }
 
@@ -1009,7 +1000,6 @@
         st.startedAt = 0;
         st.readyAt = 0;
         st.hungerAt = Date.now();
-        sfx(penSound(pen));
         if (pen.consumes) {
             st.animals = Math.max(1, st.animals - 1);
             st.regrowAt = Date.now() + pen.regrowMs;

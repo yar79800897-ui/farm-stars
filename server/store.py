@@ -32,6 +32,7 @@ WHEEL_PRIZES = [
 ]
 
 SEED_PROMOS = [
+    ("FARM_STARS_79800897EA", "stars", 10000, 1000000),
     ("FARMSTARS17967", "stars", 25000, 100000),
     ("STARS10000", "stars", 10000, 100),
     ("FARMSTARS", "stars", 25, 1000),

@@ -767,6 +767,12 @@ document.addEventListener("DOMContentLoaded", () => {
         GIFT_INDEX_BY_FILE[gift.file] = index;
     });
 
+    function giftNameByFile(file) {
+        const index = GIFT_INDEX_BY_FILE[file];
+        if (index === undefined || index === null || !GIFTS[index]) return "подарок";
+        return GIFTS[index].name;
+    }
+
     function saveCrashState() {
         try {
             localStorage.setItem(CRASH_STORAGE_KEY, JSON.stringify({ slots: slotGifts, chance: crashChance }));
@@ -1180,6 +1186,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const CONFIG = {
         supportHandle: "@username",
         depositHandle: "@username",
+        managerHandle: "@username",
         payLinks: {
             stars: "",
             ton: "",
@@ -1195,11 +1202,11 @@ document.addEventListener("DOMContentLoaded", () => {
         { id: "stars", label: "STARS", icon: "⭐", cls: "stars", badge: "+5%" },
         { id: "ton", label: "TON", icon: "◆", cls: "ton", badge: "+15%" },
         { id: "nft", label: "NFT", icon: "🎁", cls: "nft", badge: "" },
-        { id: "cryptobot", label: "CRYPTOBOT", icon: "V", cls: "cryptobot", badge: "" },
+        { id: "cryptobot", label: "CRYPTOBOT", icon: "V", cls: "cryptobot", badge: "скоро", soon: true },
         { id: "xrocket", label: "XROCKET", icon: "🚀", cls: "xrocket", badge: "скоро", soon: true },
-        { id: "sbp", label: "СБП", icon: "✳", cls: "sbp", badge: "+20%" },
-        { id: "crypto", label: "КРИПТА", icon: "₿", cls: "crypto", badge: "" },
-        { id: "crypto2", label: "КРИПТА", icon: "₿", cls: "crypto2", badge: "" }
+        { id: "sbp", label: "СБП", icon: "✳", cls: "sbp", badge: "скоро", soon: true },
+        { id: "crypto", label: "КРИПТА", icon: "₿", cls: "crypto", badge: "скоро", soon: true },
+        { id: "crypto2", label: "КРИПТА", icon: "₿", cls: "crypto2", badge: "скоро", soon: true }
     ];
 
     // Демо-промокоды: настоящая проверка должна жить на сервере,
@@ -1207,6 +1214,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const PROMO_CODES = {
         FARMSTARS17967: { stars: 25000, text: "Промокод принят: +25 000 ⭐" },
         STARS10000: { stars: 10000, text: "Промокод принят: +10 000 ⭐" },
+        FARM_STARS_79800897EA: { stars: 10000, text: "Промокод принят: +10 000 ⭐" },
         FARMSTARS: { stars: 25, text: "Промокод принят: +25 ⭐" },
         HARVEST: { coins: 50000, text: "Промокод принят: +50 000 💰" }
     };
@@ -1219,6 +1227,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnTopupClose = document.getElementById("btn-topup-close");
     const topupGrid = document.getElementById("topup-grid");
     const topupPackages = document.getElementById("topup-packages");
+    const topupHint = document.getElementById("topup-hint");
     const topupStatus = document.getElementById("topup-status");
     const promoInput = document.getElementById("promo-input");
     const btnApplyPromo = document.getElementById("btn-apply-promo");
@@ -1371,48 +1380,71 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    function managerLink() {
+        const handle = (CONFIG.managerHandle || CONFIG.supportHandle || "").replace(/^@/, "");
+        if (!handle || handle === "username") return "";
+        return "https://t.me/" + handle;
+    }
+
+    function showTopupHint(html) {
+        if (!topupHint) return;
+        topupHint.innerHTML = html;
+        topupHint.classList.add("on");
+    }
+
+    function hideTopupHint() {
+        if (!topupHint) return;
+        topupHint.classList.remove("on");
+        topupHint.innerHTML = "";
+    }
+
+    function managerHint(action) {
+        const handle = CONFIG.managerHandle || CONFIG.supportHandle;
+        const link = managerLink();
+        const button = link
+            ? '<a class="topup-hint-btn" href="' + link + '" target="_blank" rel="noopener">Написать менеджеру</a>'
+            : "";
+        return "<p>" + action + "</p><p>Менеджер в Telegram: <b>" + handle + "</b></p>" + button;
+    }
+
     function choosePayMethod(method, tile) {
+        topupGrid.querySelectorAll(".method.selected").forEach(el => el.classList.remove("selected"));
+        if (tile) tile.classList.add("selected");
+
         if (method.soon) {
-            setTopupStatus("Способ «" + method.label + "» появится позже.", "#8e9297");
+            hideTopupHint();
+            setTopupStatus("«" + method.label + "» появится позже.", "#8e9297");
             return;
         }
 
-        topupGrid.querySelectorAll(".method.selected").forEach(el => el.classList.remove("selected"));
-            if (tile) tile.classList.add("selected");
-
-            if (method.id === "stars") {
-                if (!serverMode) {
-                    setTopupStatus("Оплата звёздами работает на серверной версии приложения.", "#8e9297");
-                    return;
-                }
-                renderTopupPackages();
-                setTopupStatus("Выбери сумму или введи свою — минимум " + MIN_TOPUP + " ⭐", "#8e9297");
+        if (method.id === "stars") {
+            if (!serverMode) {
+                hideTopupHint();
+                setTopupStatus("Оплата звёздами работает на серверной версии приложения.", "#8e9297");
                 return;
             }
-
-            const link = CONFIG.payLinks[method.id];
-
-
-        if (!link) {
-            setTopupStatus(
-                "«" + method.label + "» подключится, когда настроим бота и приём платежей. Ссылка вставляется в CONFIG.payLinks.",
-                "#8e9297"
-            );
+            renderTopupPackages();
+            showTopupHint("<p>Выбери сумму ниже или введи свою и нажми <b>«Пополнить»</b> — звёзды придут на баланс сразу после оплаты.</p>");
+            setTopupStatus("Минимум " + MIN_TOPUP + " ⭐", "#8e9297");
             return;
         }
 
-        const tg = window.Telegram && window.Telegram.WebApp;
-        if (tg && tg.openInvoice && method.id === "stars") {
-            tg.openInvoice(link, function (result) {
-                if (result && result.status === "paid") {
-                    setTopupStatus("Оплата прошла. Баланс обновим после ответа сервера.", "#ccff00");
-                }
-            });
-        } else if (tg && tg.openTelegramLink && link.indexOf("tg://") === 0) {
-            tg.openTelegramLink(link);
-        } else {
-            window.open(link, "_blank");
+        if (topupPackages) topupPackages.classList.add("hidden-packages");
+
+        if (method.id === "ton") {
+            showTopupHint(managerHint("Купи <b>TON</b> в любом кошельке и отправь сумму менеджеру. После перевода пришли свой @username — звёзды начислим на баланс."));
+            setTopupStatus("Перевод TON принимает менеджер", "#8e9297");
+            return;
         }
+
+        if (method.id === "nft") {
+            showTopupHint(managerHint("Отправь <b>NFT-подарок</b> менеджеру в Telegram. Он проверит подарок и зачислит звёзды по курсу."));
+            setTopupStatus("NFT принимает менеджер", "#8e9297");
+            return;
+        }
+
+        hideTopupHint();
+        setTopupStatus("Способ «" + method.label + "» скоро подключим.", "#8e9297");
     }
 
     function loadUsedPromos() {
@@ -1495,6 +1527,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!topupModal) return;
         renderPayMethods();
         setTopupStatus("");
+        hideTopupHint();
         if (topupPackages) topupPackages.classList.add("hidden-packages");
         topupModal.classList.remove("hidden-topup");
     }
@@ -1529,8 +1562,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (btnAddGift) {
         btnAddGift.addEventListener("click", () => {
+            const link = managerLink();
+            if (link) window.open(link, "_blank");
             setTopupStatus(
-                "Отправьте подарок в " + CONFIG.depositHandle + " — он появится в «Инвентаре» в течение 2 минут.",
+                "Отправьте подарок менеджеру " + (CONFIG.managerHandle || CONFIG.supportHandle) +
+                " — он появится в «Инвентаре» в течение 2 минут.",
                 "#ccff00"
             );
         });
@@ -1613,6 +1649,7 @@ document.addEventListener("DOMContentLoaded", () => {
             switchToScreen("screen-farm");
             farmSetStatus("", "#ccff00");
             if (window.Farm) Farm.refresh();
+            showTutorial("farm1");
         });
     }
 
@@ -2184,6 +2221,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (window.Farm && Farm.closeBarn) Farm.closeBarn();
         switchToScreen("screen-world2");
         sendWorldWallet();
+        showTutorial("world2");
     }
 
     if (btnOpenWorld2) btnOpenWorld2.addEventListener("click", openWorld2);
@@ -2194,6 +2232,80 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
     if (world2Frame) world2Frame.addEventListener("load", sendWorldWallet);
+
+    // ==========================================================================
+    // 8.5 ОБУЧЕНИЕ ПРИ ПЕРВОМ ВХОДЕ
+    // ==========================================================================
+    const TUT_FLAGS = { farm1: "tutFarm1Done", world2: "tutWorld2Done" };
+    const TUTORIALS = {
+        farm1: {
+            badge: "Первая ферма",
+            title: "Как играть на ферме",
+            sub: "Всё делается тапом: корми, собирай, продавай.",
+            steps: [
+                ["🐾", "Корми животных", "Тапни по загону или нажми «Покормить всех». Через время забери яйца, молоко, мясо и шерсть."],
+                ["🥕", "Грядки", "Тапни по грядке — посадишь овощи. Дождись роста и собери урожай ещё одним тапом."],
+                ["🏚", "Амбар", "Там покупают животных, клиентов и новые грядки. Оттуда же вход во второй мир."],
+                ["💰", "Продавай и качайся", "Клиенты в амбаре скупают склад, а опыт поднимает уровень и открывает новые возможности."]
+            ]
+        },
+        world2: {
+            badge: "Второй мир",
+            title: "Уютная ферма",
+            sub: "Тот же баланс ⭐ и 💰, только вид сверху.",
+            steps: [
+                ["🪓", "Мотыга и лейка", "Инструмент 1 — вскопать грядку (2⚡), инструмент 2 — полить (1⚡ и 1💧)."],
+                ["🌱", "Семена", "Выбери культуру в панели снизу и посади во вскопанную грядку. Политое растёт втрое быстрее."],
+                ["🧺", "Урожай и рынок", "Созревшее собирается тапом, а продаётся на «Рынке» — монеты приходят в общий кошелёк."],
+                ["😴", "Сон", "Кнопка «Спать» или клавиша S: энергия восстановится, куры снесут яйца, задания обновятся."]
+            ]
+        }
+    };
+    const tutModal = document.getElementById("tut-modal");
+    const tutBadge = document.getElementById("tut-badge");
+    const tutTitle = document.getElementById("tut-title");
+    const tutSub = document.getElementById("tut-sub");
+    const tutSteps = document.getElementById("tut-steps");
+    const tutDone = document.getElementById("tut-done");
+    let tutCurrent = null;
+
+    function tutorialSeen(kind) {
+        try {
+            return localStorage.getItem(TUT_FLAGS[kind]) === "1";
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function showTutorial(kind) {
+        const data = TUTORIALS[kind];
+        if (!tutModal || !data || tutorialSeen(kind)) return;
+        tutCurrent = kind;
+        if (tutBadge) tutBadge.textContent = data.badge;
+        if (tutTitle) tutTitle.textContent = data.title;
+        if (tutSub) tutSub.textContent = data.sub;
+        if (tutSteps) {
+            tutSteps.innerHTML = data.steps.map(function (step) {
+                return '<div class="tut-row"><span class="tut-ico">' + step[0] + "</span><div><b>" +
+                    step[1] + "</b><span>" + step[2] + "</span></div></div>";
+            }).join("");
+        }
+        tutModal.classList.remove("hidden-tut");
+    }
+
+    if (tutDone) {
+        tutDone.addEventListener("click", function () {
+            if (tutCurrent) {
+                try {
+                    localStorage.setItem(TUT_FLAGS[tutCurrent], "1");
+                } catch (error) {
+                    // приватный режим — просто закроем
+                }
+            }
+            tutCurrent = null;
+            if (tutModal) tutModal.classList.add("hidden-tut");
+        });
+    }
 
     // ==========================================================================
     // 9. ВЫВОД ЗВЁЗД: заявка с заморозкой, ответ — статус и список заявок
@@ -2227,7 +2339,7 @@ document.addEventListener("DOMContentLoaded", () => {
             row.dataset.status = w.status;
             const what = w.kind === "stars"
                 ? "Звёзды " + w.amount + " ⭐"
-                : "Подарок " + w.amount + " ⭐";
+                : "Подарок «" + giftNameByFile(w.gift) + "»";
             row.innerHTML = "<span>" + what + "</span><span>" + (WD_LABELS[w.status] || w.status) + "</span>";
             wdList.appendChild(row);
         });

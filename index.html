@@ -384,30 +384,7 @@
             <div class="topup-scroll">
                 <div class="topup-grid" id="topup-grid"></div>
                 <div class="topup-packages hidden-packages" id="topup-packages"></div>
-
-                <div class="topup-steps">
-                    <div class="topup-step">
-                        <span class="topup-step-num">1</span>
-                        <div>
-                            <p class="topup-step-title">Перейдите в профиль <span id="deposit-handle">@username</span></p>
-                            <p class="topup-step-sub">Нажмите на ссылку и откройте бота в Telegram</p>
-                        </div>
-                    </div>
-                    <div class="topup-step">
-                        <span class="topup-step-num">2</span>
-                        <div>
-                            <p class="topup-step-title">Отправьте подарок</p>
-                            <p class="topup-step-sub">Количество не ограниченное</p>
-                        </div>
-                    </div>
-                    <div class="topup-step">
-                        <span class="topup-step-num">3</span>
-                        <div>
-                            <p class="topup-step-title">Подарок появится в «Инвентаре»</p>
-                            <p class="topup-step-sub">Обработка займёт не более 2 минут</p>
-                        </div>
-                    </div>
-                </div>
+                <div class="topup-hint" id="topup-hint"></div>
 
                 <h4 class="topup-promo-title">Введите промокод</h4>
                 <div class="topup-promo">
@@ -420,6 +397,17 @@
             </div>
 
             <button class="btn-action topup-add" id="btn-add-gift">Добавить подарок</button>
+        </div>
+    </div>
+
+    <!-- ПЕРВЫЙ ВХОД: КОРОТКИЙ ГАЙД -->
+    <div id="tut-modal" class="tut-overlay hidden-tut">
+        <div class="tut-card" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+            <span class="tut-badge" id="tut-badge">Обучение</span>
+            <h3 id="tut-title">Как играть</h3>
+            <p id="tut-sub" class="tut-sub"></p>
+            <div id="tut-steps" class="tut-steps"></div>
+            <button class="btn-action tut-done" id="tut-done">Понятно, играем</button>
         </div>
     </div>
 

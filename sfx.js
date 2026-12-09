@@ -301,48 +301,74 @@
         }
     };
 
-    /* Раскрутка стрелки в краше: механические щелчки ускоряются, шум набегает. */
+    /* Раскрутка стрелки в краше: самолёт уходит на взлёте — рёв, свист и удаляющийся шум. */
     function crashSpin() {
         var ac = audio();
         if (!ac) return;
         var t0 = ac.currentTime;
         var dur = 2.9;
 
-        var src = ac.createBufferSource();
-        src.buffer = noiseBuffer(ac, dur);
-        var bp = ac.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.setValueAtTime(320, t0);
-        bp.frequency.exponentialRampToValueAtTime(2400, t0 + dur * 0.8);
-        bp.Q.value = 1.4;
-        var g = ac.createGain();
-        g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(0.035, t0 + 0.5);
-        g.gain.setValueAtTime(0.03, t0 + dur * 0.75);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        src.connect(bp).connect(g).connect(ac.destination);
-        src.start(t0);
+        // корпус: широкий шум, который поднимается и уходит
+        var body = ac.createBufferSource();
+        body.buffer = noiseBuffer(ac, dur);
+        var bodyLp = ac.createBiquadFilter();
+        bodyLp.type = "lowpass";
+        bodyLp.frequency.setValueAtTime(220, t0);
+        bodyLp.frequency.linearRampToValueAtTime(1600, t0 + 1.6);
+        bodyLp.frequency.linearRampToValueAtTime(700, t0 + dur);
+        var bodyGain = ac.createGain();
+        bodyGain.gain.setValueAtTime(0.0001, t0);
+        bodyGain.gain.linearRampToValueAtTime(0.075, t0 + 0.9);
+        bodyGain.gain.linearRampToValueAtTime(0.055, t0 + 1.9);
+        bodyGain.gain.linearRampToValueAtTime(0.008, t0 + dur);
+        body.connect(bodyLp).connect(bodyGain).connect(ac.destination);
+        body.start(t0);
 
-        var low = ac.createOscillator();
-        var lowGain = ac.createGain();
-        low.type = "sine";
-        low.frequency.setValueAtTime(85, t0);
-        low.frequency.exponentialRampToValueAtTime(170, t0 + dur);
-        lowGain.gain.setValueAtTime(0.0001, t0);
-        lowGain.gain.exponentialRampToValueAtTime(0.02, t0 + 0.7);
-        lowGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        low.connect(lowGain).connect(ac.destination);
-        low.start(t0);
-        low.stop(t0 + dur + 0.05);
+        // турбинный свист
+        var whine = ac.createOscillator();
+        whine.type = "sawtooth";
+        whine.frequency.setValueAtTime(280, t0);
+        whine.frequency.linearRampToValueAtTime(760, t0 + 1.7);
+        whine.frequency.linearRampToValueAtTime(520, t0 + dur);
+        var whineLp = ac.createBiquadFilter();
+        whineLp.type = "lowpass";
+        whineLp.frequency.value = 2200;
+        var whineGain = ac.createGain();
+        whineGain.gain.setValueAtTime(0.0001, t0);
+        whineGain.gain.linearRampToValueAtTime(0.016, t0 + 1.1);
+        whineGain.gain.linearRampToValueAtTime(0.004, t0 + dur);
+        whine.connect(whineLp).connect(whineGain).connect(ac.destination);
+        whine.start(t0);
+        whine.stop(t0 + dur);
 
-        var t = 0.02;
-        var step = 0.075;
-        while (t < dur) {
-            noise(0.014, 0.04, 2400, 10, t);
-            tone(1400, 0.01, { type: "square", vol: 0.015, delay: t });
-            t += step;
-            step = Math.max(0.024, step * 0.9);
-        }
+        // низкий гул двигателя
+        var rumble = ac.createOscillator();
+        rumble.type = "triangle";
+        rumble.frequency.setValueAtTime(58, t0);
+        rumble.frequency.linearRampToValueAtTime(96, t0 + 2.2);
+        var rumbleGain = ac.createGain();
+        rumbleGain.gain.setValueAtTime(0.0001, t0);
+        rumbleGain.gain.linearRampToValueAtTime(0.05, t0 + 0.8);
+        rumbleGain.gain.linearRampToValueAtTime(0.03, t0 + 2.1);
+        rumbleGain.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+        rumble.connect(rumbleGain).connect(ac.destination);
+        rumble.start(t0);
+        rumble.stop(t0 + dur);
+
+        // воздух, который «сдувает» в сторону
+        var air = ac.createBufferSource();
+        air.buffer = noiseBuffer(ac, dur);
+        var airBp = ac.createBiquadFilter();
+        airBp.type = "bandpass";
+        airBp.Q.value = 0.7;
+        airBp.frequency.setValueAtTime(1100, t0);
+        airBp.frequency.linearRampToValueAtTime(240, t0 + dur);
+        var airGain = ac.createGain();
+        airGain.gain.setValueAtTime(0.0001, t0);
+        airGain.gain.linearRampToValueAtTime(0.03, t0 + 1.3);
+        airGain.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+        air.connect(airBp).connect(airGain).connect(ac.destination);
+        air.start(t0);
     }
 
     window.Sfx = SFX;
