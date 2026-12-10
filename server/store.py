@@ -234,18 +234,30 @@ def spins_left_of(row):
 
 def ensure_user(uid, name=None, username=None):
     db = backend()
-    ts = now()
-    db.query(
-        "INSERT OR IGNORE INTO users(uid, name, username, stars, coins, xp, wheel_date, wheel_used, created, seen) "
-        "VALUES(?,?,?,?,?,?,?,?,?,?)",
-        (uid, name, username or "", START_STARS, START_COINS, 0, today(), 0, ts, ts),
-    )
-    db.query(
-        "UPDATE users SET seen=?, name=COALESCE(NULLIF(?, ''), name), "
-        "username=COALESCE(NULLIF(?, ''), username) WHERE uid=?",
-        (ts, name or "", username or "", uid),
-    )
-    rows = db.query("SELECT * FROM users WHERE uid=?", (uid,))
+    rows = db.query(
+        "SELECT uid, name, username, stars, coins, xp, wheel_date, wheel_used, created, seen "
+        "FROM users WHERE uid=?", (uid,))
+    if rows:
+        row = rows[0]
+        changed = ((name and name != row.get("name")) or
+                   (username and username != (row.get("username") or "")))
+        if not changed:
+            return row
+        db.query(
+            "UPDATE users SET name=COALESCE(NULLIF(?, ''), name), "
+            "username=COALESCE(NULLIF(?, ''), username) WHERE uid=?",
+            (name or "", username or "", uid),
+        )
+    else:
+        ts = now()
+        db.query(
+            "INSERT OR IGNORE INTO users(uid, name, username, stars, coins, xp, wheel_date, wheel_used, created, seen) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (uid, name, username or "", START_STARS, START_COINS, 0, today(), 0, ts, ts),
+        )
+    rows = db.query(
+        "SELECT uid, name, username, stars, coins, xp, wheel_date, wheel_used, created, seen "
+        "FROM users WHERE uid=?", (uid,))
     return rows[0] if rows else None
 
 
