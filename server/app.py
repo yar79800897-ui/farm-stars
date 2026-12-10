@@ -115,8 +115,9 @@ class Handler(BaseHTTPRequestHandler):
             if row is None:
                 return self._json(401, {"error": "unauthorized"})
             payload = store.user_public(row)
-            payload["inventory"] = store.inventory_of(uid)
-            payload["withdrawals"] = store.withdrawals_of(uid)
+            inventory, withdrawals = store.user_assets(uid)
+            payload["inventory"] = inventory
+            payload["withdrawals"] = withdrawals
             return self._json(200, payload)
 
         if path == "/api/admin/withdrawals":

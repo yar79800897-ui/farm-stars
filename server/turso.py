@@ -1,7 +1,10 @@
 """Минимальный клиент Turso (libSQL) по HTTP — без внешних зависимостей."""
 
+import http.client
 import json
+import threading
 import urllib.error
+import urllib.parse
 import urllib.request
 
 
@@ -43,29 +46,51 @@ class TursoClient:
             self.url = "https://" + self.url[len("libsql://"):]
         self.token = (token or "").strip()
         self.timeout = timeout
+        parts = urllib.parse.urlsplit(self.url)
+        self._host = parts.hostname
+        self._port = parts.port or 443
+        self._path = (parts.path or "") + "/v2/pipeline"
+        self._local = threading.local()
 
-    def _post(self, payload):
-        request = urllib.request.Request(
-            self.url + "/v2/pipeline",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Authorization": "Bearer " + self.token,
-                "Content-Type": "application/json",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                return json.loads(response.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = ""
+    def _conn(self):
+        conn = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = http.client.HTTPSConnection(self._host, self._port, timeout=self.timeout)
+            self._local.conn = conn
+        return conn
+
+    def _drop(self):
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
             try:
-                detail = exc.read().decode("utf-8")[:300]
+                conn.close()
             except Exception:
                 pass
-            raise TursoError("turso http {}: {}".format(exc.code, detail))
-        except Exception as exc:
-            raise TursoError("turso network: {}".format(exc))
+        self._local.conn = None
+
+    def _post(self, payload):
+        body = json.dumps(payload).encode("utf-8")
+        headers = {
+            "Authorization": "Bearer " + self.token,
+            "Content-Type": "application/json",
+        }
+        for attempt in (0, 1):
+            try:
+                conn = self._conn()
+                conn.request("POST", self._path, body=body, headers=headers)
+                response = conn.getresponse()
+                raw = response.read()
+                if response.status >= 400:
+                    raise TursoError("turso http {}: {}".format(response.status, raw.decode("utf-8", "replace")[:300]))
+                return json.loads(raw.decode("utf-8"))
+            except TursoError:
+                raise
+            except Exception as exc:
+                self._drop()
+                # повторяем только если сервер закрыл простаивающее соединение
+                stale = isinstance(exc, http.client.RemoteDisconnected)
+                if attempt or not stale:
+                    raise TursoError("turso network: {}".format(exc))
 
     def _parse(self, item):
         if item.get("type") != "ok":

@@ -274,6 +274,16 @@ def user_public(row):
     }
 
 
+def user_assets(uid):
+    """Инвентарь и заявки одним запросом к базе."""
+    result = backend().query_batch([
+        ("SELECT id, gift, price, ts FROM inventory WHERE uid=? ORDER BY id DESC", (uid,)),
+        ("SELECT id, kind, item_id, amount, gift, status, created, updated, note, delivery_ref "
+         "FROM withdrawals WHERE uid=? ORDER BY id DESC LIMIT 30", (uid,)),
+    ])
+    return result[0], result[1]
+
+
 def inventory_of(uid):
     rows = backend().query(
         "SELECT id, gift, price, ts FROM inventory WHERE uid=? ORDER BY id DESC", (uid,)
