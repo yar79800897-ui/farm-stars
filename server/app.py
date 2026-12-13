@@ -418,6 +418,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         if full.startswith(os.path.join(ROOT, "assets")):
             self.send_header("Cache-Control", "public, max-age=604800")
+        elif full.endswith((".js", ".css")):
+            # повторный вход не перекачивает скрипты, но правки видны через 5 минут
+            self.send_header("Cache-Control", "public, max-age=300")
         else:
             self.send_header("Cache-Control", "no-cache")
         self.end_headers()

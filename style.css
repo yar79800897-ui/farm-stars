@@ -2584,3 +2584,17 @@ h2 {
     font-weight: 700;
     color: #ccff00;
 }
+
+.avatar-placeholder img,
+.big-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 50%;
+    display: block;
+}
+
+.avatar-placeholder span,
+.big-avatar span {
+    line-height: 1;
+}

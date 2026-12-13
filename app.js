@@ -16,8 +16,33 @@ document.addEventListener("DOMContentLoaded", () => {
             if (nameField) {
                 nameField.textContent = tgUser.first_name + (tgUser.last_name ? " " + tgUser.last_name : "");
             }
+
+            applyTelegramAvatar(tgUser);
         }
     }
+
+    function applyTelegramAvatar(user) {
+        const url = user && user.photo_url;
+        if (!url) return;
+        [
+            ["user-avatar-img", "user-avatar-emoji"],
+            ["profile-avatar-img", "profile-avatar-emoji"]
+        ].forEach(function (pair) {
+            const img = document.getElementById(pair[0]);
+            const emoji = document.getElementById(pair[1]);
+            if (!img) return;
+            img.addEventListener("load", function () {
+                img.hidden = false;
+                if (emoji) emoji.hidden = true;
+            });
+            img.addEventListener("error", function () {
+                img.hidden = true;
+                if (emoji) emoji.hidden = false;
+            });
+            img.src = url;
+        });
+    }
+    window.applyTelegramAvatar = applyTelegramAvatar;
 
     // Если открыли в обычном браузере, ставим стандартное имя
     const nameField = document.getElementById("profile-name");
