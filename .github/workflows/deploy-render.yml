@@ -1,0 +1,21 @@
+name: deploy-render
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "RENDER_DEPLOY_HOOK не задан — деплой пропущен"
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK"
+          echo "deploy triggered"
