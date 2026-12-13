@@ -400,8 +400,19 @@
         </div>
     </div>
 
-    <!-- ПЕРВЫЙ ВХОД: КОРОТКИЙ ГАЙД -->
-    <div id="tut-modal" class="tut-overlay hidden-tut">
+    <!-- ПРОВЕРКА ПОДПИСКИ НА КАНАЛ -->
+    <div id="sub-gate" class="sub-gate hidden-sub">
+        <div class="sub-card" role="dialog" aria-modal="true" aria-labelledby="sub-title">
+            <span class="sub-emoji">📢</span>
+            <h3 id="sub-title">Подпишись на канал</h3>
+            <p class="sub-text">Чтобы играть, подпишись на наш канал: там бонусы, промокоды и новости фермы.</p>
+            <a id="sub-link" class="btn-action sub-open" href="#" target="_blank" rel="noopener">Открыть канал</a>
+            <button id="sub-check" class="btn-secondary sub-check">Проверить снова</button>
+            <p id="sub-status" class="sub-status"></p>
+        </div>
+    </div>
+
+    <!-- ПЕРВЫЙ ВХОД: КОРОТКИЙ ГАЙД -->    <div id="tut-modal" class="tut-overlay hidden-tut">
         <div class="tut-card" role="dialog" aria-modal="true" aria-labelledby="tut-title">
             <span class="tut-badge" id="tut-badge">Обучение</span>
             <h3 id="tut-title">Как играть</h3>

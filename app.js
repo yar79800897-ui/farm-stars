@@ -254,6 +254,7 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             applyServerState(await api("/api/me"));
             renderInventory();
+            checkSubscription();
         } catch (error) {
             serverMode = false;
         }
@@ -2382,6 +2383,45 @@ document.addEventListener("DOMContentLoaded", () => {
                 else wdSay("Сервер не ответил. Попробуй ещё раз.", true);
             } finally {
                 wdSend.disabled = false;
+            }
+        });
+    }
+
+    // ==========================================================================
+    // 10. ПРОВЕРКА ПОДПИСКИ НА КАНАЛ
+    // ==========================================================================
+    const subGate = document.getElementById("sub-gate");
+    const subLink = document.getElementById("sub-link");
+    const subCheckBtn = document.getElementById("sub-check");
+    const subStatus = document.getElementById("sub-status");
+
+    async function checkSubscription(force) {
+        if (!subGate || !serverMode) return;
+        try {
+            const data = await api("/api/subscription" + (force ? "?force=1" : ""));
+            if (data && data.required && !data.subscribed) {
+                if (subLink) subLink.href = data.url || "https://t.me/";
+                subGate.classList.remove("hidden-sub");
+            } else {
+                subGate.classList.add("hidden-sub");
+            }
+        } catch (error) {
+            subGate.classList.add("hidden-sub");
+        }
+    }
+    window.checkSubscription = checkSubscription;
+
+    if (subCheckBtn) {
+        subCheckBtn.addEventListener("click", async () => {
+            if (subStatus) {
+                subStatus.style.color = "#8e9297";
+                subStatus.textContent = "Проверяем...";
+            }
+            await checkSubscription(true);
+            if (subGate && subGate.classList.contains("hidden-sub")) return;
+            if (subStatus) {
+                subStatus.style.color = "#ff3838";
+                subStatus.textContent = "Подписку пока не видно. Подпишись и нажми ещё раз.";
             }
         });
     }

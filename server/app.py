@@ -5,6 +5,7 @@ import os
 import posixpath
 import secrets
 import sys
+import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -18,6 +19,11 @@ ALLOW_GUEST = os.environ.get("ALLOW_GUEST", "1") == "1"
 DEV_MODE = os.environ.get("DEV_MODE", "0") == "1"
 MAX_BODY = 64 * 1024
 WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET") or ("devsecret" if DEV_MODE else secrets.token_hex(16))
+CHANNEL_ID = (os.environ.get("CHANNEL_ID") or "").strip()
+CHANNEL_URL = (os.environ.get("CHANNEL_URL") or "").strip()
+if not CHANNEL_URL and CHANNEL_ID.startswith("@"):
+    CHANNEL_URL = "https://t.me/" + CHANNEL_ID[1:]
+SUB_CACHE = {}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -98,6 +104,35 @@ class Handler(BaseHTTPRequestHandler):
             return None, None, None
         return "guest:" + device, "Гость", ""
 
+    def _subscription(self, query):
+        user = tgauth.validate(self.headers.get("X-Init-Data", ""))
+        if not user or not CHANNEL_ID:
+            return self._json(200, {"required": False, "subscribed": True, "url": CHANNEL_URL})
+
+        user_id = user["id"]
+        force = (query.get("force") or [""])[0] == "1"
+        cached = SUB_CACHE.get(user_id)
+        if cached and not force and time.time() - cached[0] < 60:
+            subscribed = cached[1]
+        else:
+            result = tgapi.get_chat_member(CHANNEL_ID, user_id)
+            if not result.get("ok"):
+                # бот не админ или Telegram недоступен — не запираем игрока
+                print("subscription check failed:", result.get("description"))
+                return self._json(200, {
+                    "required": True, "subscribed": True, "url": CHANNEL_URL,
+                    "error": result.get("description") or "check_failed",
+                })
+            member = result.get("result") or {}
+            status = member.get("status")
+            subscribed = status in ("creator", "administrator", "member") or (
+                status == "restricted" and bool(member.get("is_member")))
+            SUB_CACHE[user_id] = (time.time(), subscribed)
+
+        return self._json(200, {
+            "required": True, "subscribed": bool(subscribed), "url": CHANNEL_URL,
+        })
+
     # ---------- маршруты ----------
 
     def do_OPTIONS(self):
@@ -138,6 +173,9 @@ class Handler(BaseHTTPRequestHandler):
             payload["inventory"] = inventory
             payload["withdrawals"] = withdrawals
             return self._json(200, payload)
+
+        if path == "/api/subscription":
+            return self._subscription(query)
 
         if path == "/api/admin/withdrawals":
             if not self._admin_ok():

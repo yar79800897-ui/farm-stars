@@ -76,3 +76,6 @@ def set_my_short_description(text):
 
 def set_my_commands(commands):
     return call("setMyCommands", {"commands": commands[:100]})
+
+def get_chat_member(chat_id, user_id):
+    return call("getChatMember", {"chat_id": chat_id, "user_id": user_id})
