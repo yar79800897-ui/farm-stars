@@ -1,25 +1,42 @@
 document.addEventListener("DOMContentLoaded", () => {
     
-    // Инициализация Telegram WebApp API
+    // Инициализация Telegram WebApp. Скрипт грузится асинхронно, поэтому ждём его
+    // появления, но не блокируем приложение дольше двух секунд.
     let tgUser = null;
-    if (window.Telegram && window.Telegram.WebApp) {
-        const tg = window.Telegram.WebApp;
-        tg.ready();
-        tg.expand(); // Открываем Mini App на весь экран смартфона
+    let tgApplied = false;
 
-        // Берём данные реального пользователя Telegram, если они доступны
-        if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
-            tgUser = tg.initDataUnsafe.user;
-            
-            // Заполняем имя в профиле
-            const nameField = document.getElementById("profile-name");
-            if (nameField) {
-                nameField.textContent = tgUser.first_name + (tgUser.last_name ? " " + tgUser.last_name : "");
-            }
-
-            applyTelegramAvatar(tgUser);
+    function applyTelegramUser(tg) {
+        if (!tg || tgApplied) return;
+        tgApplied = true;
+        try {
+            tg.ready();
+            tg.expand();
+        } catch (error) {
+            // старый клиент без этих методов
         }
+        const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
+        if (!user) return;
+        tgUser = user;
+        const nameField = document.getElementById("profile-name");
+        if (nameField) {
+            nameField.textContent = user.first_name + (user.last_name ? " " + user.last_name : "");
+        }
+        applyTelegramAvatar(user);
     }
+
+    async function bootTelegram() {
+        const hadTg = !!(window.Telegram && window.Telegram.WebApp);
+        let tg = window.Telegram && window.Telegram.WebApp;
+        for (let i = 0; i < 150 && !tg; i++) {
+            await new Promise(resolve => setTimeout(resolve, 100));
+            tg = window.Telegram && window.Telegram.WebApp;
+        }
+        if (!tg) return false;
+        applyTelegramUser(tg);
+        return !hadTg && !!tgUser;
+    }
+
+    const tgBoot = bootTelegram();
 
     function applyTelegramAvatar(user) {
         const url = user && user.photo_url;
@@ -44,11 +61,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     window.applyTelegramAvatar = applyTelegramAvatar;
 
-    // Если открыли в обычном браузере, ставим стандартное имя
-    const nameField = document.getElementById("profile-name");
-    if (nameField && nameField.textContent === "Загрузка...") {
-        nameField.textContent = "Гость Фермы";
-    }
+    // Если Telegram так и не появился, показываем гостя
+    setTimeout(function () {
+        const field = document.getElementById("profile-name");
+        if (field && field.textContent === "Загрузка...") {
+            field.textContent = "Гость Фермы";
+        }
+    }, 2200);
 
     // 1. АВТОМАТИЧЕСКИЙ СПЛЕШ-СКРИН (ЗАГРУЗКА)
     const splashScreen = document.getElementById("splash-screen");
@@ -2456,6 +2475,11 @@ document.addEventListener("DOMContentLoaded", () => {
     updateChanceUI();
     renderInventory();
     initServer();
+
+    // Telegram-скрипт мог загрузиться позже: перевходим уже под аккаунтом Telegram
+    tgBoot.then(function (late) {
+        if (late) initServer();
+    });
 });
 
 

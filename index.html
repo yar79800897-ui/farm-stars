@@ -423,9 +423,11 @@
     </div>
 
     <!-- СКРИПТЫ -->
-    <!-- Telegram сам внедряет window.Telegram.WebApp в мини-апп.
-         Внешний telegram-web-app.js не подключаем: telegram.org недоступен и скрипт
-         блокировал загрузку страницы на десятки секунд. -->
+    <!-- Telegram внедряет WebApp сам, но на части клиентов объект появляется только
+         после этого скрипта. Грузим асинхронно, чтобы недоступный telegram.org
+         не задерживал открытие приложения. -->
+    <script async src="https://telegram.org/js/telegram-web-app.js"></script>
+
 <script src="sfx.js"></script>
 <script src="farm.js"></script>
 <script src="app.js"></script>
