@@ -54,6 +54,9 @@ class TursoClient:
 
     def _conn(self):
         conn = getattr(self._local, "conn", None)
+        if conn is not None and conn.sock is None:
+            self._drop()
+            conn = None
         if conn is None:
             conn = http.client.HTTPSConnection(self._host, self._port, timeout=self.timeout)
             self._local.conn = conn
@@ -80,6 +83,8 @@ class TursoClient:
                 conn.request("POST", self._path, body=body, headers=headers)
                 response = conn.getresponse()
                 raw = response.read()
+                if response.will_close:
+                    self._drop()
                 if response.status >= 400:
                     raise TursoError("turso http {}: {}".format(response.status, raw.decode("utf-8", "replace")[:300]))
                 return json.loads(raw.decode("utf-8"))

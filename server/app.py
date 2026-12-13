@@ -82,6 +82,22 @@ class Handler(BaseHTTPRequestHandler):
         row = store.ensure_user(uid, "Гость", "")
         return uid, row
 
+    def _identity_raw(self):
+        """uid и данные профиля без обращения к базе."""
+        user = tgauth.validate(self.headers.get("X-Init-Data", ""))
+        if user:
+            uid = "tg:{}".format(user["id"])
+            name = (user["first_name"] + " " + user["last_name"]).strip() or "Фермер"
+            return uid, name, user["username"]
+
+        if not ALLOW_GUEST:
+            return None, None, None
+
+        device = (self.headers.get("X-Device-Id") or "").strip()[:64]
+        if not device:
+            return None, None, None
+        return "guest:" + device, "Гость", ""
+
     # ---------- маршруты ----------
 
     def do_OPTIONS(self):
@@ -112,11 +128,13 @@ class Handler(BaseHTTPRequestHandler):
             })
 
         if path == "/api/me":
-            uid, row = self._identity()
+            uid, name, username = self._identity_raw()
+            if not uid:
+                return self._json(401, {"error": "unauthorized"})
+            row, inventory, withdrawals = store.me(uid, name, username)
             if row is None:
                 return self._json(401, {"error": "unauthorized"})
             payload = store.user_public(row)
-            inventory, withdrawals = store.user_assets(uid)
             payload["inventory"] = inventory
             payload["withdrawals"] = withdrawals
             return self._json(200, payload)

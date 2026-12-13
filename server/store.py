@@ -274,6 +274,13 @@ def user_public(row):
     }
 
 
+def inventory_of(uid):
+    rows = backend().query(
+        "SELECT id, gift, price, ts FROM inventory WHERE uid=? ORDER BY id DESC", (uid,)
+    )
+    return [dict(row) for row in rows]
+
+
 def user_assets(uid):
     """Инвентарь и заявки одним запросом к базе."""
     result = backend().query_batch([
@@ -284,11 +291,33 @@ def user_assets(uid):
     return result[0], result[1]
 
 
-def inventory_of(uid):
-    rows = backend().query(
-        "SELECT id, gift, price, ts FROM inventory WHERE uid=? ORDER BY id DESC", (uid,)
-    )
-    return [dict(row) for row in rows]
+USER_FIELDS = "uid, name, username, stars, coins, xp, wheel_date, wheel_used, created, seen"
+
+
+def me(uid, name=None, username=None):
+    """Пользователь, инвентарь и заявки за один запрос к базе."""
+    db = backend()
+    users, inventory, withdrawals = db.query_batch([
+        ("SELECT " + USER_FIELDS + " FROM users WHERE uid=?", (uid,)),
+        ("SELECT id, gift, price, ts FROM inventory WHERE uid=? ORDER BY id DESC", (uid,)),
+        ("SELECT id, kind, item_id, amount, gift, status, created, updated, note, delivery_ref "
+         "FROM withdrawals WHERE uid=? ORDER BY id DESC LIMIT 30", (uid,)),
+    ])
+    if not users:
+        row = ensure_user(uid, name, username)
+        return row, inventory_of(uid), withdrawals_of(uid)
+
+    row = users[0]
+    if (name and name != row.get("name")) or (username and username != (row.get("username") or "")):
+        db.query(
+            "UPDATE users SET name=COALESCE(NULLIF(?, ''), name), "
+            "username=COALESCE(NULLIF(?, ''), username) WHERE uid=?",
+            (name or "", username or "", uid),
+        )
+        fresh = db.query("SELECT " + USER_FIELDS + " FROM users WHERE uid=?", (uid,))
+        if fresh:
+            row = fresh[0]
+    return row, inventory, withdrawals
 
 
 GIFTS_DIR = os.path.join(os.path.dirname(BASE_DIR), "assets", "gifts-v2")
