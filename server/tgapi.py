@@ -79,3 +79,13 @@ def set_my_commands(commands):
 
 def get_chat_member(chat_id, user_id):
     return call("getChatMember", {"chat_id": chat_id, "user_id": user_id})
+
+def send_message(chat_id, text, reply_markup=None):
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+        "disable_web_page_preview": True,
+    }
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
+    return call("sendMessage", payload)

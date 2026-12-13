@@ -367,15 +367,13 @@ def spin(uid, gift_file, chance):
     won = int.from_bytes(os.urandom(4), "big") % 200 < chance
     ts = now()
 
-    db.query("UPDATE users SET stars=stars-? WHERE uid=? AND stars>=?", (cost, uid, cost))
-
-
     statements = [
+        ("UPDATE users SET stars=stars-? WHERE uid=? AND stars>=?", (cost, uid, cost)),
         ("INSERT INTO spins(uid, gift, chance, cost, won, ts) VALUES(?,?,?,?,?,?)",
          (uid, gift["file"], chance, cost, 1 if won else 0, ts)),
     ]
     if won:
-        statements.insert(0, (
+        statements.insert(1, (
             "INSERT INTO inventory(uid, gift, price, ts) VALUES(?,?,?,?)",
             (uid, gift["file"], gift["price"], ts),
         ))
@@ -383,10 +381,11 @@ def spin(uid, gift_file, chance):
             "SELECT id, gift, price, ts FROM inventory WHERE uid=? ORDER BY id DESC",
             (uid,),
         ))
+    statements.append(("SELECT stars, coins FROM users WHERE uid=?", (uid,)))
 
     results = db.query_batch(statements)
-    after = db.query("SELECT stars, coins FROM users WHERE uid=?", (uid,))
-    balance = after[0] if after else {}
+    balance_rows = results[-1]
+    balance = balance_rows[0] if balance_rows else {}
 
     payload = {
         "won": won,
@@ -398,7 +397,7 @@ def spin(uid, gift_file, chance):
         "coins": balance.get("coins") or 0,
     }
     if won:
-        payload["inventory"] = [dict(row) for row in results[-1]]
+        payload["inventory"] = [dict(row) for row in results[-2]]
     return 200, payload
 
 

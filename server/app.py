@@ -19,8 +19,8 @@ ALLOW_GUEST = os.environ.get("ALLOW_GUEST", "1") == "1"
 DEV_MODE = os.environ.get("DEV_MODE", "0") == "1"
 MAX_BODY = 64 * 1024
 WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET") or ("devsecret" if DEV_MODE else secrets.token_hex(16))
-CHANNEL_ID = (os.environ.get("CHANNEL_ID") or "").strip()
-CHANNEL_URL = (os.environ.get("CHANNEL_URL") or "").strip()
+CHANNEL_ID = (os.environ.get("CHANNEL_ID") or "@FarmStarsApp").strip()
+CHANNEL_URL = (os.environ.get("CHANNEL_URL") or "https://t.me/FarmStarsApp").strip()
 if not CHANNEL_URL and CHANNEL_ID.startswith("@"):
     CHANNEL_URL = "https://t.me/" + CHANNEL_ID[1:]
 SUB_CACHE = {}
@@ -383,6 +383,14 @@ class Handler(BaseHTTPRequestHandler):
             )
             return self._json(200, {"ok": True})
 
+        message = update.get("message") or {}
+        text = (message.get("text") or "").strip()
+        if text.startswith("/start") or text.startswith("/help"):
+            chat = message.get("chat") or {}
+            sender = message.get("from") or {}
+            bot_start_reply(chat.get("id"), sender.get("id"))
+            return self._json(200, {"ok": True})
+
 
     # ---------- статика ----------
 
@@ -414,6 +422,48 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-cache")
         self.end_headers()
         self.wfile.write(data)
+
+
+def public_url():
+    return (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
+
+
+def channel_subscribed(user_id):
+    """True, если подписка есть или проверить нельзя (чтобы не запереть игрока)."""
+    if not CHANNEL_ID or not user_id:
+        return True
+    result = tgapi.get_chat_member(CHANNEL_ID, user_id)
+    if not result.get("ok"):
+        print("start subscription check failed:", result.get("description"))
+        return True
+    member = result.get("result") or {}
+    status = member.get("status")
+    return status in ("creator", "administrator", "member") or (
+        status == "restricted" and bool(member.get("is_member")))
+
+
+def bot_start_reply(chat_id, user_id):
+    public = public_url()
+    if not chat_id or not public:
+        return
+
+    if not channel_subscribed(user_id):
+        tgapi.send_message(
+            chat_id,
+            "Привет! Чтобы открыть Farm Stars, сначала подпишись на наш канал 👇",
+            {"inline_keyboard": [[
+                {"text": "Подписаться на канал", "url": CHANNEL_URL},
+            ]]},
+        )
+        return
+
+    tgapi.send_message(
+        chat_id,
+        "Подписка есть ✅ Открывай Farm Stars:",
+        {"inline_keyboard": [[
+            {"text": "Открыть Farm Stars", "web_app": {"url": public + "/"}},
+        ]]},
+    )
 
 
 def register_webhook():
