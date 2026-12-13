@@ -54,3 +54,25 @@ def set_webhook(url, secret):
         "allowed_updates": ["message", "pre_checkout_query"],
         "drop_pending_updates": True,
     })
+
+def set_menu_button(url, text="Открыть Farm Stars"):
+    """Кнопка запуска мини-аппа для всех чатов (без BotFather)."""
+    return call("setChatMenuButton", {
+        "menu_button": {
+            "type": "web_app",
+            "text": text[:64],
+            "web_app": {"url": url},
+        }
+    })
+
+
+def set_my_description(text):
+    return call("setMyDescription", {"description": text[:512]})
+
+
+def set_my_short_description(text):
+    return call("setMyShortDescription", {"short_description": text[:120]})
+
+
+def set_my_commands(commands):
+    return call("setMyCommands", {"commands": commands[:100]})

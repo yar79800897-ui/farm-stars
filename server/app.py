@@ -108,6 +108,7 @@ class Handler(BaseHTTPRequestHandler):
                 "auth": bool(tgauth.BOT_TOKEN),
                 "guest": ALLOW_GUEST,
                 "db": store.backend_name(),
+                "bot": BOT_SETUP,
             })
 
         if path == "/api/me":
@@ -368,6 +369,36 @@ def register_webhook():
         public, result.get("ok"), result.get("description", "")))
 
 
+BOT_SETUP = {}
+
+
+def setup_bot():
+    """Меню-кнопка, описание и команды бота — через Bot API, без BotFather."""
+    public = (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or "").rstrip("/")
+    if not public or not tgapi.BOT_TOKEN or "localhost" in public or "127.0.0.1" in public:
+        return
+
+    menu = tgapi.set_menu_button(public + "/")
+    desc = tgapi.set_my_description(
+        "Farm Stars — ферма, краш и колесо желаний. Корми животных, собирай урожай, "
+        "крути колесо и выводи подарки и звёзды.")
+    short = tgapi.set_my_short_description("Ферма, краш и колесо желаний")
+    cmds = tgapi.set_my_commands([
+        {"command": "start", "description": "Открыть приложение"},
+        {"command": "help", "description": "Как играть"},
+    ])
+
+    global BOT_SETUP
+    BOT_SETUP = {
+        "menu": bool(menu.get("ok")),
+        "menu_error": "" if menu.get("ok") else (menu.get("description") or "error"),
+        "description": bool(desc.get("ok")),
+        "short_description": bool(short.get("ok")),
+        "commands": bool(cmds.get("ok")),
+    }
+    print("bot setup:", BOT_SETUP)
+
+
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     # по умолчанию очередь входящих соединений всего 5 — на всплеске браузеры
@@ -385,6 +416,7 @@ def main():
     except Exception as exc:
         print("db backend error:", exc)
     register_webhook()
+    setup_bot()
     httpd.serve_forever()
 
 
