@@ -2636,7 +2636,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let packBusy = false;
 
     function packStickerFiles(pack) {
-        return (pack.items || []).slice(0, 3).map(item => item.file);
+        return (pack.items || []).slice(0, 5).map(item => item.file);
     }
 
     function packCardArt(style) {

@@ -2870,26 +2870,42 @@ body.no-snow .snow-layer { display: none; }
 }
 
 .pack-card-stickers img:nth-child(1) {
-    left: 0;
-    top: 52%;
-    width: 47%;
-    transform: translateY(-50%) rotate(-14deg);
+    left: 8%;
+    top: 22%;
+    width: 34%;
+    transform: rotate(-12deg);
     z-index: 1;
 }
 
 .pack-card-stickers img:nth-child(2) {
-    left: 50%;
-    top: 46%;
-    width: 58%;
-    transform: translate(-50%, -50%) rotate(2deg);
-    z-index: 2;
+    right: 6%;
+    top: 21%;
+    width: 36%;
+    transform: rotate(8deg);
+    z-index: 1;
 }
 
 .pack-card-stickers img:nth-child(3) {
-    right: 0;
-    top: 52%;
-    width: 47%;
-    transform: translateY(-50%) rotate(14deg);
+    left: 50%;
+    top: 40%;
+    width: 40%;
+    transform: translateX(-50%) rotate(-4deg);
+    z-index: 2;
+}
+
+.pack-card-stickers img:nth-child(4) {
+    left: 7%;
+    top: 60%;
+    width: 38%;
+    transform: rotate(-8deg);
+    z-index: 1;
+}
+
+.pack-card-stickers img:nth-child(5) {
+    right: 5%;
+    top: 59%;
+    width: 36%;
+    transform: rotate(9deg);
     z-index: 1;
 }
 
@@ -2996,26 +3012,42 @@ body.no-snow .snow-layer { display: none; }
 }
 
 .pack-stickers img:nth-child(1) {
-    left: 0;
-    top: 54%;
-    width: 48%;
-    transform: translateY(-50%) rotate(-14deg);
+    left: 7%;
+    top: 3%;
+    width: 36%;
+    transform: rotate(-12deg);
     z-index: 1;
 }
 
 .pack-stickers img:nth-child(2) {
-    left: 50%;
-    top: 47%;
-    width: 60%;
-    transform: translate(-50%, -50%) rotate(2deg);
-    z-index: 2;
+    right: 5%;
+    top: 2%;
+    width: 38%;
+    transform: rotate(8deg);
+    z-index: 1;
 }
 
 .pack-stickers img:nth-child(3) {
-    right: 0;
-    top: 54%;
-    width: 48%;
-    transform: translateY(-50%) rotate(14deg);
+    left: 50%;
+    top: 31%;
+    width: 43%;
+    transform: translateX(-50%) rotate(-4deg);
+    z-index: 2;
+}
+
+.pack-stickers img:nth-child(4) {
+    left: 6%;
+    top: 57%;
+    width: 40%;
+    transform: rotate(-8deg);
+    z-index: 1;
+}
+
+.pack-stickers img:nth-child(5) {
+    right: 5%;
+    top: 56%;
+    width: 38%;
+    transform: rotate(9deg);
     z-index: 1;
 }
 
