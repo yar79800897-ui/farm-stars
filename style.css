@@ -146,9 +146,12 @@ body.profile-open .profile-card { background: rgba(14, 16, 20, 0.62); }
     display: flex;
     align-items: center;
     gap: 12px;
+    flex: 0 1 auto;
+    min-width: 0;
 }
 
 .avatar-placeholder {
+    flex: 0 0 auto;
     width: 42px;
     height: 42px;
     background-color: #242933;
@@ -164,16 +167,23 @@ body.profile-open .profile-card { background: rgba(14, 16, 20, 0.62); }
     display: flex;
     flex-direction: column;
     gap: 3px;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100px;
 }
 
 .lvl-text {
     font-size: 13px;
     font-weight: 700;
     color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .progress-bar {
-    width: 100px;
+    width: 100%;
+    max-width: 100px;
     height: 6px;
     background-color: #242933;
     border-radius: 10px;
@@ -191,6 +201,7 @@ body.profile-open .profile-card { background: rgba(14, 16, 20, 0.62); }
     flex-direction: row;
     gap: 6px;
     align-items: center;
+    flex: 0 0 auto;
 }
 
 .balance-item {
@@ -2846,27 +2857,41 @@ body.no-snow .snow-layer { display: none; }
 
 .pack-card-stickers {
     position: absolute;
-    inset: 18% 3% 9% 3%;
-    width: auto;
-    height: auto;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    inset: 0;
     pointer-events: none;
 }
 
 .pack-card-stickers img {
-    position: static;
-    width: 42%;
+    position: absolute;
     height: auto;
     aspect-ratio: 1;
     object-fit: contain;
-    margin: 0 -7%;
-    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+    filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.55));
 }
-.pack-card-stickers img:nth-child(1) { transform: rotate(-10deg); }
-.pack-card-stickers img:nth-child(2) { transform: rotate(2deg); z-index: 1; }
-.pack-card-stickers img:nth-child(3) { transform: rotate(10deg); }
+
+.pack-card-stickers img:nth-child(1) {
+    left: 0;
+    top: 52%;
+    width: 47%;
+    transform: translateY(-50%) rotate(-14deg);
+    z-index: 1;
+}
+
+.pack-card-stickers img:nth-child(2) {
+    left: 50%;
+    top: 46%;
+    width: 58%;
+    transform: translate(-50%, -50%) rotate(2deg);
+    z-index: 2;
+}
+
+.pack-card-stickers img:nth-child(3) {
+    right: 0;
+    top: 52%;
+    width: 47%;
+    transform: translateY(-50%) rotate(14deg);
+    z-index: 1;
+}
 
 .pack-card-name { font-size: 11px; font-weight: 800; text-align: center; line-height: 1.15; color: #ffffff; }
 .pack-card-price {
@@ -2956,26 +2981,43 @@ body.no-snow .snow-layer { display: none; }
 
 .pack-stickers {
     position: absolute;
-    inset: 12% 5% 7% 5%;
+    inset: 0;
     width: auto;
     flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
 }
 
 .pack-stickers img {
-    position: static;
-    width: 40%;
+    position: absolute;
     height: auto;
     aspect-ratio: 1;
     object-fit: contain;
-    margin: 0 -8%;
-    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.55));
 }
-.pack-stickers img:nth-child(1) { transform: rotate(-10deg); }
-.pack-stickers img:nth-child(2) { transform: rotate(3deg); z-index: 1; }
-.pack-stickers img:nth-child(3) { transform: rotate(10deg); }
+
+.pack-stickers img:nth-child(1) {
+    left: 0;
+    top: 54%;
+    width: 48%;
+    transform: translateY(-50%) rotate(-14deg);
+    z-index: 1;
+}
+
+.pack-stickers img:nth-child(2) {
+    left: 50%;
+    top: 47%;
+    width: 60%;
+    transform: translate(-50%, -50%) rotate(2deg);
+    z-index: 2;
+}
+
+.pack-stickers img:nth-child(3) {
+    right: 0;
+    top: 54%;
+    width: 48%;
+    transform: translateY(-50%) rotate(14deg);
+    z-index: 1;
+}
 
 .pack-box.opening .pack-flap {
     transform: translateY(-120px) rotate(-24deg) scale(0.92);
@@ -3095,6 +3137,17 @@ body.no-snow .snow-layer { display: none; }
 .pack-open-btn { margin-top: 2px; }
 .pack-open-btn:disabled { opacity: 0.55; cursor: default; }
 .pack-status { min-height: 18px; margin: 0; text-align: center; font-size: 12px; font-weight: 700; color: #ccff00; }
+
+@media (max-width: 400px) {
+    .header { gap: 8px; padding: 8px 10px; }
+    .user-info { gap: 8px; }
+    .avatar-placeholder { width: 38px; height: 38px; font-size: 16px; }
+    .level-container { max-width: 92px; }
+    .lvl-text { font-size: 12px; }
+    .balance-container { gap: 4px; }
+    .balance-item { font-size: 11px; padding: 3px 6px; }
+    .topup-btn { width: 42px; height: 42px; font-size: 24px; }
+}
 
 @media (max-width: 340px) {
     .header { gap: 6px; padding: 8px 10px; }
