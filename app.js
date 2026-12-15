@@ -87,21 +87,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     navItems.forEach(item => {
         item.addEventListener("click", () => {
-            // Снимаем класс active со старой кнопки
-            document.querySelector(".nav-item.active").classList.remove("active");
-            // Добавляем текущей кнопке
-            item.classList.add("active");
-
-            // Ищем нужный экран
             const targetId = item.getAttribute("data-screen");
-            const targetScreen = document.getElementById(targetId);
-
-            // Убираем старый экран
-            document.querySelector(".screen.active").classList.remove("active");
-            // Показываем новый
-            targetScreen.classList.add("active");
+            switchToScreen(targetId, targetId);
         });
-  
     });
 
       // ==========================================================================
@@ -282,6 +270,13 @@ document.addEventListener("DOMContentLoaded", () => {
             renderSpins();
             updateSpinButtonState();
         }
+        if (data.stats) renderProfileStats(data.stats);
+        if (typeof data.id === "string") {
+            const uidEl = document.getElementById("profile-uid");
+            if (uidEl) uidEl.textContent = data.id.indexOf("tg:") === 0
+                ? "ID " + data.id.slice(3)
+                : "гость";
+        }
         renderBalances();
         saveWallet();
     }
@@ -299,6 +294,7 @@ document.addEventListener("DOMContentLoaded", () => {
             applyServerState(await api("/api/me"));
             renderInventory();
             checkSubscription();
+            loadPacks();
         } catch (error) {
             serverMode = false;
         }
@@ -1647,6 +1643,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const progress = Math.max(0, Math.min(100, (info.into / info.need) * 100));
         if (levelTextField) levelTextField.textContent = "Уровень " + info.level;
         if (levelFill) levelFill.style.width = progress.toFixed(0) + "%";
+        const profileLevelText = document.getElementById("profile-level-text");
+        const profileLevelFill = document.getElementById("profile-level-fill");
+        if (profileLevelText) profileLevelText.textContent = "Уровень " + info.level;
+        if (profileLevelFill) profileLevelFill.style.width = progress.toFixed(0) + "%";
     }
 
     function farmSetStatus(text, color) {
@@ -1740,10 +1740,16 @@ document.addEventListener("DOMContentLoaded", () => {
         const targetScreen = document.getElementById(screenId);
         if (targetScreen) targetScreen.classList.add("active");
 
+        document.body.classList.toggle("no-snow", screenId === "screen-farm" || screenId === "screen-world2");
+
         if (navScreenId) {
             document.querySelectorAll(".nav-item").forEach(button => {
                 button.classList.toggle("active", button.getAttribute("data-screen") === navScreenId);
             });
+        }
+
+        if (screenId === "screen-profile" && serverMode) {
+            api("/api/me").then(applyServerState).catch(function () {});
         }
     }
 
@@ -2470,10 +2476,442 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    // ==========================================================================
+    // 11. СНЕЖИНКИ, ПРОФИЛЬ (СТАТУСЫ) И ПАКИ
+    // ==========================================================================
+    function initSnow() {
+        const layer = document.getElementById("snow-layer");
+        if (!layer) return;
+        const flakeChars = ["❄", "❅", "❆", "•"];
+        for (let i = 0; i < 26; i++) {
+            const flake = document.createElement("span");
+            flake.className = "snow-flake";
+            flake.textContent = flakeChars[i % flakeChars.length];
+            flake.style.left = (Math.random() * 100).toFixed(1) + "%";
+            flake.style.fontSize = (8 + Math.random() * 14).toFixed(0) + "px";
+            flake.style.animationDuration = (9 + Math.random() * 14).toFixed(1) + "s";
+            flake.style.animationDelay = (-Math.random() * 20).toFixed(1) + "s";
+            flake.style.setProperty("--drift", (Math.random() * 80 - 40).toFixed(0) + "px");
+            flake.style.setProperty("--spin", (Math.random() * 360).toFixed(0) + "deg");
+            flake.style.setProperty("--op", (0.25 + Math.random() * 0.45).toFixed(2));
+            layer.appendChild(flake);
+        }
+    }
+    initSnow();
+
+    const STATUS_TIERS = [
+        { min: 0, next: 50000, name: "Без статуса", medal: "⭐", cls: "none" },
+        { min: 50000, next: 100000, name: "Бронзовый статус", medal: "🥉", cls: "bronze" },
+        { min: 100000, next: 150000, name: "Серебряный статус", medal: "🥈", cls: "silver" },
+        { min: 150000, next: null, name: "Золотой статус", medal: "🥇", cls: "gold" }
+    ];
+
+    function formatStars(n) {
+        return Math.floor(Number(n) || 0).toLocaleString("ru-RU");
+    }
+
+    function renderProfileStats(stats) {
+        if (!stats) return;
+        const days = Number(stats.days) || 1;
+        const spent = Number(stats.spent) || 0;
+        const opened = Number(stats.opened) || 0;
+        const best = Number(stats.best) || 0;
+        const setText = (id, value) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = value;
+        };
+
+        setText("stat-days", String(days));
+        setText("stat-packs", String(opened));
+        setText("stat-spent", formatStars(spent));
+        setText("stat-best", best ? formatStars(best) + " ⭐" : "—");
+
+        const card = document.getElementById("profile-status-card");
+        const medal = document.getElementById("status-medal");
+        const name = document.getElementById("status-name");
+        const progress = document.getElementById("status-progress");
+        const hint = document.getElementById("status-hint");
+        const fill = document.getElementById("status-fill");
+
+        let tier = STATUS_TIERS[0];
+        STATUS_TIERS.forEach(item => {
+            if (spent >= item.min) tier = item;
+        });
+
+        if (card) card.className = "profile-status-card tier-" + tier.cls;
+        if (medal) medal.textContent = tier.medal;
+        if (name) name.textContent = tier.name;
+
+        if (!tier.next) {
+            if (progress) progress.textContent = formatStars(spent) + " ⭐";
+            if (fill) fill.style.width = "100%";
+            if (hint) hint.textContent = "Максимальный статус — золото! Спасибо за игру.";
+            return;
+        }
+
+        const left = Math.max(0, tier.next - spent);
+        const span = tier.next - tier.min;
+        const pct = Math.max(0, Math.min(100, ((spent - tier.min) / span) * 100));
+        if (progress) progress.textContent = formatStars(spent) + " / " + formatStars(tier.next) + " ⭐";
+        if (fill) fill.style.width = pct.toFixed(1) + "%";
+        if (hint) hint.textContent = "Ещё " + formatStars(left) + " ⭐ — и статус станет выше";
+    }
+
+    const PACKS_FALLBACK_DEFS = [
+        {
+            id: "snow", name: "Снежный старт", tagline: "Лёгкий пак на каждый день",
+            price: 150, style: "snow", accent: "#7dd3fc", empty: 40,
+            items: [
+                ["bday-candle-100.png", 5], ["whip-cupcake-100.png", 5], ["xmas-stocking-100.png", 4],
+                ["jelly-bunny-100.png", 4], ["spiced-wine-150.png", 6], ["party-sparkler-200.png", 5],
+                ["love-candle-200.png", 4], ["easter-egg-200.png", 4], ["top-hat-250.png", 3],
+                ["jingle-bells-320.png", 2], ["toy-bear-500.png", 1]
+            ]
+        },
+        {
+            id: "frost", name: "Зимний микс", tagline: "Средние подарки и шанс на крупный",
+            price: 700, style: "frost", accent: "#a78bfa", empty: 35,
+            items: [
+                ["moon-pendant-300.png", 5], ["light-sword-300.png", 5], ["low-rider-350.png", 6],
+                ["swiss-watch-400.png", 7], ["big-year-400.png", 5], ["holiday-drink-500.png", 6],
+                ["heroic-helmet-500.png", 5], ["ufc-strike-600.png", 4], ["input-key-1000.png", 4],
+                ["homemade-cake-1000.png", 3], ["perfume-bottle-1000.png", 3], ["mood-pack-1200.png", 2],
+                ["joyful-bundle-1834.png", 1]
+            ]
+        },
+        {
+            id: "royal", name: "Королевский пак", tagline: "Топ-подарки, включая Plush Pepe",
+            price: 2500, style: "royal", accent: "#ccff00", empty: 30,
+            items: [
+                ["perfume-bottle-1000.png", 12], ["input-key-1000.png", 10], ["westside-sign-1000.png", 8],
+                ["mood-pack-1200.png", 8], ["joyful-bundle-1834.png", 6], ["plush-pepe-10000.png", 3]
+            ]
+        }
+    ];
+
+    function giftByFile(file) {
+        return GIFTS.find(g => g.file === file) || null;
+    }
+
+    function buildFallbackPacks() {
+        return PACKS_FALLBACK_DEFS.map(pack => {
+            const total = pack.empty + pack.items.reduce((sum, pair) => sum + pair[1], 0);
+            const items = pack.items.map(pair => {
+                const gift = giftByFile(pair[0]);
+                return {
+                    file: pair[0],
+                    price: gift ? gift.price : 0,
+                    chance: Math.round((pair[1] * 1000) / total) / 10
+                };
+            }).sort((a, b) => b.price - a.price);
+            return {
+                id: pack.id, name: pack.name, tagline: pack.tagline, price: pack.price,
+                style: pack.style, accent: pack.accent,
+                empty_chance: Math.round((pack.empty * 1000) / total) / 10,
+                items: items
+            };
+        });
+    }
+
+    const packsGrid = document.getElementById("packs-grid");
+    const packScreenTitle = document.getElementById("pack-title");
+    const packScreenBg = document.getElementById("pack-bg");
+    const packBox = document.getElementById("pack-box");
+    const packStageStickers = document.getElementById("pack-stage-stickers");
+    const packReveal = document.getElementById("pack-reveal");
+    const packTagline = document.getElementById("pack-tagline");
+    const packCount = document.getElementById("pack-count");
+    const packItems = document.getElementById("pack-items");
+    const btnPackOpen = document.getElementById("btn-pack-open");
+    const btnPackBack = document.getElementById("btn-pack-back");
+    const packStatus = document.getElementById("pack-status");
+
+    let PACKS = [];
+    let activePack = null;
+    let packBusy = false;
+
+    function packStickerFiles(pack) {
+        return (pack.items || []).slice(0, 3).map(item => item.file);
+    }
+
+    function renderPacksGrid() {
+        if (!packsGrid) return;
+        packsGrid.innerHTML = "";
+        PACKS.forEach(pack => {
+            const card = document.createElement("div");
+            card.className = "pack-card";
+            card.dataset.style = pack.style;
+            card.dataset.pack = pack.id;
+
+            const brand = document.createElement("span");
+            brand.className = "pack-card-brand";
+            brand.textContent = "FARM STARS";
+
+            const stickers = document.createElement("div");
+            stickers.className = "pack-card-stickers";
+            packStickerFiles(pack).forEach(file => {
+                const img = document.createElement("img");
+                img.src = "assets/gifts-v2/" + file;
+                img.alt = "";
+                img.loading = "lazy";
+                stickers.appendChild(img);
+            });
+
+            const name = document.createElement("div");
+            name.className = "pack-card-name";
+            name.textContent = pack.name;
+
+            const price = document.createElement("div");
+            price.className = "pack-card-price";
+            price.textContent = formatStars(pack.price) + " ⭐";
+
+            card.appendChild(brand);
+            card.appendChild(stickers);
+            card.appendChild(name);
+            card.appendChild(price);
+            card.addEventListener("click", () => openPackScreen(pack.id));
+            packsGrid.appendChild(card);
+        });
+    }
+
+    async function loadPacks() {
+        if (serverMode) {
+            try {
+                const data = await api("/api/packs");
+                if (data && Array.isArray(data.packs) && data.packs.length) PACKS = data.packs;
+            } catch (error) {
+                // остаёмся на локальном наборе
+            }
+        }
+        if (!PACKS.length) PACKS = buildFallbackPacks();
+        renderPacksGrid();
+    }
+
+    function renderPackItems(pack) {
+        if (!packItems) return;
+        packItems.innerHTML = "";
+        const items = pack.items || [];
+        if (packCount) packCount.textContent = String(items.length);
+        items.forEach(item => {
+            const gift = giftByFile(item.file);
+            const cell = document.createElement("div");
+            cell.className = "pack-item";
+
+            const img = document.createElement("img");
+            img.src = "assets/gifts-v2/" + item.file;
+            img.alt = "";
+            img.loading = "lazy";
+
+            const name = document.createElement("b");
+            name.textContent = gift ? gift.name : item.file;
+
+            const price = document.createElement("span");
+            price.textContent = formatStars(item.price) + " ⭐";
+
+            const chance = document.createElement("small");
+            chance.textContent = Number(item.chance).toFixed(1) + "%";
+
+            cell.appendChild(img);
+            cell.appendChild(name);
+            cell.appendChild(price);
+            cell.appendChild(chance);
+            packItems.appendChild(cell);
+        });
+        if (pack.empty_chance > 0) {
+            const cell = document.createElement("div");
+            cell.className = "pack-item";
+            const icon = document.createElement("b");
+            icon.textContent = "💨";
+            const name = document.createElement("b");
+            name.textContent = "Пусто";
+            const chance = document.createElement("small");
+            chance.textContent = Number(pack.empty_chance).toFixed(1) + "%";
+            cell.appendChild(icon);
+            cell.appendChild(name);
+            cell.appendChild(chance);
+            packItems.appendChild(cell);
+        }
+    }
+
+    function openPackScreen(id) {
+        activePack = PACKS.find(p => p.id === id) || null;
+        if (!activePack) return;
+
+        if (packScreenTitle) packScreenTitle.textContent = activePack.name;
+        if (packScreenBg) packScreenBg.dataset.style = activePack.style;
+        if (packBox) {
+            packBox.dataset.style = activePack.style;
+            packBox.classList.remove("opening", "opened");
+        }
+        if (packReveal) {
+            packReveal.className = "pack-reveal";
+            packReveal.innerHTML = "";
+        }
+        if (packTagline) packTagline.textContent = activePack.tagline || "";
+        if (packStageStickers) {
+            packStageStickers.innerHTML = "";
+            packStickerFiles(activePack).forEach(file => {
+                const img = document.createElement("img");
+                img.src = "assets/gifts-v2/" + file;
+                img.alt = "";
+                packStageStickers.appendChild(img);
+            });
+        }
+        renderPackItems(activePack);
+        packBusy = false;
+        if (btnPackOpen) {
+            btnPackOpen.disabled = false;
+            btnPackOpen.textContent = "Открыть за " + formatStars(activePack.price) + " ⭐";
+        }
+        if (packStatus) packStatus.textContent = "";
+        switchToScreen("screen-pack");
+    }
+
+    function rollLocalPack(pack) {
+        const items = pack.items || [];
+        const total = (pack.empty_chance || 0) + items.reduce((sum, item) => sum + item.chance, 0);
+        let roll = Math.random() * total;
+        if (roll < (pack.empty_chance || 0)) return null;
+        roll -= (pack.empty_chance || 0);
+        for (const item of items) {
+            if (roll < item.chance) return item;
+            roll -= item.chance;
+        }
+        return null;
+    }
+
+    function showPackResult(result) {
+        if (!packReveal) return;
+        packReveal.innerHTML = "";
+        if (result && result.won) {
+            const gift = giftByFile(result.gift);
+            packReveal.className = "pack-reveal show";
+
+            const img = document.createElement("img");
+            img.src = "assets/gifts-v2/" + result.gift;
+            img.alt = gift ? gift.name : "";
+
+            const name = document.createElement("b");
+            name.textContent = gift ? gift.name : "Подарок";
+
+            const price = document.createElement("span");
+            price.textContent = formatStars(result.price) + " ⭐ · в инвентаре";
+
+            packReveal.appendChild(img);
+            packReveal.appendChild(name);
+            packReveal.appendChild(price);
+            if (window.Sfx) Sfx.play("win");
+        } else {
+            packReveal.className = "pack-reveal show empty";
+            const title = document.createElement("b");
+            title.textContent = "💨 Пусто";
+            const sub = document.createElement("span");
+            sub.textContent = "В этот раз без подарка";
+            packReveal.appendChild(title);
+            packReveal.appendChild(sub);
+            if (window.Sfx) Sfx.play("lose");
+        }
+    }
+
+    async function openActivePack() {
+        if (!activePack || packBusy) return;
+        const cost = activePack.price;
+        if (currentStars < cost) {
+            if (packStatus) {
+                packStatus.style.color = "#ff3838";
+                packStatus.textContent = "Недостаточно звёзд. Пополни баланс ⭐";
+            }
+            return;
+        }
+
+        packBusy = true;
+        if (btnPackOpen) btnPackOpen.disabled = true;
+        if (packStatus) packStatus.textContent = "";
+        if (packReveal) {
+            packReveal.className = "pack-reveal";
+            packReveal.innerHTML = "";
+        }
+        if (packBox) {
+            packBox.classList.remove("opened");
+            packBox.classList.add("opening");
+        }
+        if (window.Sfx) Sfx.wheel(800, 360);
+
+        let result = null;
+        let errorText = "";
+        if (serverMode) {
+            try {
+                result = await api("/api/pack/open", {
+                    method: "POST",
+                    body: JSON.stringify({ pack: activePack.id })
+                });
+            } catch (error) {
+                if (error.status === 402) errorText = "Недостаточно звёзд";
+                else if (error.status === 401) errorText = "Открой приложение через Telegram ⭐";
+                else errorText = "Сервер не ответил. Попробуй ещё раз.";
+            }
+        } else {
+            const local = rollLocalPack(activePack);
+            if (local) {
+                result = { won: true, gift: local.file, price: local.price };
+                const index = GIFTS.findIndex(g => g.file === local.file);
+                if (index >= 0) {
+                    ownedGifts.push(index);
+                    saveOwnedGifts();
+                }
+            } else {
+                result = { won: false, gift: null, price: 0 };
+            }
+            currentStars -= cost;
+            renderBalances();
+            saveWallet();
+        }
+
+        if (!result) {
+            if (packBox) packBox.classList.remove("opening");
+            packBusy = false;
+            if (btnPackOpen) btnPackOpen.disabled = false;
+            if (packStatus) {
+                packStatus.style.color = "#ff3838";
+                packStatus.textContent = errorText;
+            }
+            return;
+        }
+
+        if (serverMode) {
+            applyServerState(result);
+            renderInventory();
+            setTimeout(function () {
+                api("/api/me").then(applyServerState).catch(function () {});
+            }, 700);
+        }
+
+        setTimeout(function () {
+            if (packBox) {
+                packBox.classList.remove("opening");
+                packBox.classList.add("opened");
+            }
+            showPackResult(result);
+            packBusy = false;
+            if (btnPackOpen) {
+                btnPackOpen.disabled = false;
+                btnPackOpen.textContent = "Открыть ещё за " + formatStars(cost) + " ⭐";
+            }
+        }, 620);
+    }
+
+    if (btnPackBack) {
+        btnPackBack.addEventListener("click", () => switchToScreen("screen-games", "screen-games"));
+    }
+    if (btnPackOpen) {
+        btnPackOpen.addEventListener("click", openActivePack);
+    }
+
     renderGiftsLine();
     updateCenterGift();
     updateChanceUI();
     renderInventory();
+    loadPacks();
     initServer();
 
     // Telegram-скрипт мог загрузиться позже: перевходим уже под аккаунтом Telegram

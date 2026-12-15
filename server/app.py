@@ -166,13 +166,17 @@ class Handler(BaseHTTPRequestHandler):
             uid, name, username = self._identity_raw()
             if not uid:
                 return self._json(401, {"error": "unauthorized"})
-            row, inventory, withdrawals = store.me(uid, name, username)
+            row, inventory, withdrawals, stats = store.me(uid, name, username)
             if row is None:
                 return self._json(401, {"error": "unauthorized"})
             payload = store.user_public(row)
             payload["inventory"] = inventory
             payload["withdrawals"] = withdrawals
+            payload["stats"] = stats
             return self._json(200, payload)
+
+        if path == "/api/packs":
+            return self._json(200, {"packs": store.packs_public()})
 
         if path == "/api/subscription":
             return self._subscription(query)
@@ -254,6 +258,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(401, {"error": "unauthorized"})
             data = self._body()
             status, payload = store.spin(uid, data.get("gift"), data.get("chance"))
+            return self._json(status, payload)
+
+        if path == "/api/pack/open":
+            uid, row = self._identity()
+            if row is None:
+                return self._json(401, {"error": "unauthorized"})
+            data = self._body()
+            status, payload = store.pack_open(uid, data.get("pack"))
             return self._json(status, payload)
 
         if path == "/api/promo":

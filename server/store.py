@@ -141,6 +141,16 @@ SCHEMA = [
         finished INTEGER
     )""",
     "CREATE INDEX IF NOT EXISTS games_waiting ON games(status, bet, minutes)",
+    """CREATE TABLE IF NOT EXISTS pack_opens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        uid TEXT NOT NULL,
+        pack TEXT NOT NULL,
+        price INTEGER NOT NULL,
+        gift TEXT,
+        price_gift INTEGER NOT NULL DEFAULT 0,
+        ts INTEGER NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS pack_opens_uid ON pack_opens(uid)",
 ]
 
 
@@ -294,18 +304,39 @@ def user_assets(uid):
 USER_FIELDS = "uid, name, username, stars, coins, xp, wheel_date, wheel_used, created, seen"
 
 
+def _user_stats(row, spins_row, packs_row, best_inv, best_wd):
+    created = (row or {}).get("created") or now()
+    days = max(1, int((now() - created) // 86400) + 1)
+    spent = int((spins_row.get("spent") or 0) + (packs_row.get("spent") or 0))
+    opened = int(packs_row.get("cnt") or 0)
+    best = int(max(best_inv or 0, best_wd or 0, packs_row.get("best") or 0))
+    return {"days": days, "spent": spent, "opened": opened, "best": best}
+
+
 def me(uid, name=None, username=None):
-    """Пользователь, инвентарь и заявки за один запрос к базе."""
+    """Пользователь, инвентарь, заявки и статистика за один запрос к базе."""
     db = backend()
-    users, inventory, withdrawals = db.query_batch([
+    results = db.query_batch([
         ("SELECT " + USER_FIELDS + " FROM users WHERE uid=?", (uid,)),
         ("SELECT id, gift, price, ts FROM inventory WHERE uid=? ORDER BY id DESC", (uid,)),
         ("SELECT id, kind, item_id, amount, gift, status, created, updated, note, delivery_ref "
          "FROM withdrawals WHERE uid=? ORDER BY id DESC LIMIT 30", (uid,)),
+        ("SELECT COALESCE(SUM(cost), 0) AS spent FROM spins WHERE uid=?", (uid,)),
+        ("SELECT COALESCE(SUM(price), 0) AS spent, COUNT(*) AS cnt, "
+         "COALESCE(MAX(price_gift), 0) AS best FROM pack_opens WHERE uid=?", (uid,)),
+        ("SELECT COALESCE(MAX(price), 0) AS best FROM inventory WHERE uid=?", (uid,)),
+        ("SELECT COALESCE(MAX(amount), 0) AS best FROM withdrawals WHERE uid=? AND kind='gift'", (uid,)),
     ])
+    users, inventory, withdrawals = results[0], results[1], results[2]
+    spins_row = results[3][0] if results[3] else {}
+    packs_row = results[4][0] if results[4] else {}
+    best_inv = results[5][0].get("best") if results[5] else 0
+    best_wd = results[6][0].get("best") if results[6] else 0
+
     if not users:
         row = ensure_user(uid, name, username)
-        return row, inventory_of(uid), withdrawals_of(uid)
+        return (row, inventory_of(uid), withdrawals_of(uid),
+                _user_stats(row, spins_row, packs_row, best_inv, best_wd))
 
     row = users[0]
     if (name and name != row.get("name")) or (username and username != (row.get("username") or "")):
@@ -317,7 +348,8 @@ def me(uid, name=None, username=None):
         fresh = db.query("SELECT " + USER_FIELDS + " FROM users WHERE uid=?", (uid,))
         if fresh:
             row = fresh[0]
-    return row, inventory, withdrawals
+    stats = _user_stats(row, spins_row, packs_row, best_inv, best_wd)
+    return row, inventory, withdrawals, stats
 
 
 GIFTS_DIR = os.path.join(os.path.dirname(BASE_DIR), "assets", "gifts-v2")
@@ -340,6 +372,139 @@ def load_catalogue():
 
 
 CATALOGUE = load_catalogue()
+
+# ---------------------------------------------------------------------------
+# Паки: исходы считает сервер. Цены подобраны так, чтобы средняя выдача
+# была ниже стоимости пака (маржа ~40-60%).
+# ---------------------------------------------------------------------------
+PACK_DEFS = [
+    {
+        "id": "snow", "name": "Снежный старт", "tagline": "Лёгкий пак на каждый день",
+        "price": 150, "style": "snow", "accent": "#7dd3fc", "empty": 40,
+        "items": [
+            ("bday-candle-100.png", 5), ("whip-cupcake-100.png", 5), ("xmas-stocking-100.png", 4),
+            ("jelly-bunny-100.png", 4), ("spiced-wine-150.png", 6), ("party-sparkler-200.png", 5),
+            ("love-candle-200.png", 4), ("easter-egg-200.png", 4), ("top-hat-250.png", 3),
+            ("jingle-bells-320.png", 2), ("toy-bear-500.png", 1),
+        ],
+    },
+    {
+        "id": "frost", "name": "Зимний микс", "tagline": "Средние подарки и шанс на крупный",
+        "price": 700, "style": "frost", "accent": "#a78bfa", "empty": 35,
+        "items": [
+            ("moon-pendant-300.png", 5), ("light-sword-300.png", 5), ("low-rider-350.png", 6),
+            ("swiss-watch-400.png", 7), ("big-year-400.png", 5), ("holiday-drink-500.png", 6),
+            ("heroic-helmet-500.png", 5), ("ufc-strike-600.png", 4), ("input-key-1000.png", 4),
+            ("homemade-cake-1000.png", 3), ("perfume-bottle-1000.png", 3), ("mood-pack-1200.png", 2),
+            ("joyful-bundle-1834.png", 1),
+        ],
+    },
+    {
+        "id": "royal", "name": "Королевский пак", "tagline": "Топ-подарки, включая Plush Pepe",
+        "price": 2500, "style": "royal", "accent": "#ccff00", "empty": 30,
+        "items": [
+            ("perfume-bottle-1000.png", 12), ("input-key-1000.png", 10), ("westside-sign-1000.png", 8),
+            ("mood-pack-1200.png", 8), ("joyful-bundle-1834.png", 6), ("plush-pepe-10000.png", 3),
+        ],
+    },
+]
+
+PACKS_BY_ID = {p["id"]: p for p in PACK_DEFS}
+
+
+def _pack_total(pack):
+    return pack["empty"] + sum(w for _, w in pack["items"])
+
+
+def _pack_items(pack):
+    total = float(_pack_total(pack))
+    items = []
+    for file, weight in pack["items"]:
+        gift = CATALOGUE.get(file)
+        if not gift:
+            continue
+        items.append({
+            "file": file,
+            "price": gift["price"],
+            "chance": round(weight * 100.0 / total, 1),
+        })
+    items.sort(key=lambda item: -item["price"])
+    return items
+
+
+def packs_public():
+    out = []
+    for pack in PACK_DEFS:
+        total = float(_pack_total(pack))
+        out.append({
+            "id": pack["id"],
+            "name": pack["name"],
+            "tagline": pack["tagline"],
+            "price": pack["price"],
+            "style": pack["style"],
+            "accent": pack["accent"],
+            "empty_chance": round(pack["empty"] * 100.0 / total, 1),
+            "items": _pack_items(pack),
+        })
+    return out
+
+
+def pack_open(uid, pack_id):
+    pack = PACKS_BY_ID.get((pack_id or "").strip())
+    if not pack:
+        return 400, {"error": "unknown_pack"}
+
+    db = backend()
+    rows = db.query("SELECT stars FROM users WHERE uid=?", (uid,))
+    if not rows:
+        return 401, {"error": "no_user"}
+    stars = rows[0].get("stars") or 0
+    cost = pack["price"]
+    if stars < cost:
+        return 402, {"error": "no_money", "need": cost, "stars": stars}
+
+    roll = int.from_bytes(os.urandom(4), "big") % _pack_total(pack)
+    chosen = None
+    acc = pack["empty"]
+    if roll >= acc:
+        for file, weight in pack["items"]:
+            acc += weight
+            if roll < acc:
+                chosen = file
+                break
+
+    ts = now()
+    gift_price = CATALOGUE[chosen]["price"] if chosen else 0
+    statements = [
+        ("UPDATE users SET stars=stars-? WHERE uid=? AND stars>=?", (cost, uid, cost)),
+        ("INSERT INTO pack_opens(uid, pack, price, gift, price_gift, ts) VALUES(?,?,?,?,?,?)",
+         (uid, pack["id"], cost, chosen, gift_price, ts)),
+    ]
+    if chosen:
+        statements.append((
+            "INSERT INTO inventory(uid, gift, price, ts) VALUES(?,?,?,?)",
+            (uid, chosen, gift_price, ts),
+        ))
+        statements.append((
+            "SELECT id, gift, price, ts FROM inventory WHERE uid=? ORDER BY id DESC",
+            (uid,),
+        ))
+    statements.append(("SELECT stars FROM users WHERE uid=?", (uid,)))
+
+    results = db.query_batch(statements)
+    balance_rows = results[-1]
+    balance = balance_rows[0] if balance_rows else {}
+
+    payload = {
+        "won": bool(chosen),
+        "gift": chosen,
+        "price": gift_price,
+        "cost": cost,
+        "stars": balance.get("stars") or 0,
+    }
+    if chosen:
+        payload["inventory"] = results[-2]
+    return 200, payload
 
 
 def spin(uid, gift_file, chance):

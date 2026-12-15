@@ -8,6 +8,9 @@
 </head>
 <body>
 
+    <!-- СНЕЖИНКИ НА ФОНЕ (скрываются на фермах) -->
+    <div id="snow-layer" class="snow-layer" aria-hidden="true"></div>
+
     <!-- ЭКРАН ЗАГРУЗКИ (SPLASH SCREEN) -->
     <div id="splash-screen">
         <div class="splash-logo"></div>
@@ -68,6 +71,14 @@
                             <p>Заводи животных, расти огород и продавай продукты</p>
                         </div>
                     </div>
+                </div>
+
+                <div class="packs-block">
+                    <div class="packs-head">
+                        <h3>Паки</h3>
+                        <span>Открой пак и забери подарок</span>
+                    </div>
+                    <div class="packs-grid" id="packs-grid"></div>
                 </div>
             </section>
 
@@ -278,15 +289,50 @@
 
             <!-- ВКЛАДКА 5: ПРОФИЛЬ -->
             <section id="screen-profile" class="screen">
-                <h2>Мой Профиль</h2>
-                <div class="profile-card">
+                <div class="profile-hero">
+                    <div class="profile-hero-glow"></div>
                     <div class="big-avatar"><img id="profile-avatar-img" alt="" hidden><span id="profile-avatar-emoji">🐱</span></div>
-                    <h3 id="profile-name">Загрузка...</h3>
-                    <div class="profile-stats">
-                        <div class="stat-row"><span>Собрано урожая:</span> <span id="stat-harvest">0</span></div>
-                        <div class="stat-row"><span>Монет заработано:</span> <span id="stat-earned">0</span></div>
+                    <div class="profile-hero-main">
+                        <h3 id="profile-name">Загрузка...</h3>
+                        <div class="profile-hero-sub">Farm Stars · <span id="profile-uid">гость</span></div>
+                        <div class="profile-hero-level">
+                            <span id="profile-level-text">Уровень 1</span>
+                            <div class="progress-bar"><div class="progress-fill" id="profile-level-fill" style="width: 0%"></div></div>
+                        </div>
                     </div>
+                </div>
 
+                <div class="profile-status-card" id="profile-status-card">
+                    <div class="status-medal" id="status-medal">⭐</div>
+                    <div class="status-info">
+                        <div class="status-top"><b id="status-name">Без статуса</b><span id="status-progress">0 / 50 000 ⭐</span></div>
+                        <div class="status-bar"><i id="status-fill" style="width: 0%"></i></div>
+                        <p class="status-hint" id="status-hint">Потрать 50 000 ⭐, чтобы получить бронзовый статус</p>
+                    </div>
+                </div>
+
+                <div class="profile-stats-grid">
+                    <div class="pstat"><span class="pstat-ico">📅</span><b id="stat-days">1</b><span>Дней с нами</span></div>
+                    <div class="pstat"><span class="pstat-ico">🎁</span><b id="stat-packs">0</b><span>Паков открыто</span></div>
+                    <div class="pstat"><span class="pstat-ico">⭐</span><b id="stat-spent">0</b><span>Потрачено звёзд</span></div>
+                    <div class="pstat"><span class="pstat-ico">🏆</span><b id="stat-best">0</b><span>Лучший выигрыш</span></div>
+                </div>
+
+                <div class="profile-farm-line">
+                    <span>🌾 Урожай: <b id="stat-harvest">0</b></span>
+                    <span>💰 Заработано: <b id="stat-earned">0</b></span>
+                </div>
+
+                <div class="profile-cover">
+                    <img src="assets/profile-cover.jpg" alt="Farm Stars — Plush Pepe и ёлка" loading="lazy">
+                    <div class="profile-cover-shade"></div>
+                    <div class="profile-cover-caption">
+                        <div class="profile-cover-title">FARM STARS</div>
+                        <div class="profile-cover-sub">Новогодняя ферма желаний</div>
+                    </div>
+                </div>
+
+                <div class="profile-card">
                     <div class="profile-exchange">
                         <h4>Обмен валюты</h4>
                         <p class="profile-exchange-hint">1 ⭐ = <span id="exchange-rate">2000</span> 💰</p>
@@ -304,6 +350,32 @@
 
                     <button class="btn-action" id="btn-topup-profile">Пополнить баланс</button>
                 </div>
+            </section>
+
+            <!-- ВКЛАДКА 7: ПАК (ОТКРЫВАЕТСЯ ИЗ ИГР) -->
+            <section id="screen-pack" class="screen">
+                <div class="pack-screen-bg" id="pack-bg"></div>
+                <div class="pack-head">
+                    <button class="picker-back" id="btn-pack-back" aria-label="Назад">‹</button>
+                    <h2 id="pack-title">Пак</h2>
+                </div>
+                <div class="pack-stage" id="pack-stage">
+                    <div class="pack-box" id="pack-box">
+                        <div class="pack-flap"><span class="pack-brand">FARM STARS</span></div>
+                        <div class="pack-body">
+                            <span class="pack-brand">FARM STARS</span>
+                            <div class="pack-stickers" id="pack-stage-stickers"></div>
+                        </div>
+                        <div class="pack-reveal" id="pack-reveal"></div>
+                    </div>
+                </div>
+                <p class="pack-tagline" id="pack-tagline"></p>
+                <div class="pack-contents">
+                    <div class="pack-contents-head"><span>Содержимое</span><b id="pack-count">0</b></div>
+                    <div class="pack-items" id="pack-items"></div>
+                </div>
+                <button class="btn-action pack-open-btn" id="btn-pack-open">Открыть пак</button>
+                <p class="pack-status" id="pack-status"></p>
             </section>
 
         </main>
