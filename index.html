@@ -11,6 +11,9 @@
     <!-- СНЕЖИНКИ НА ФОНЕ (скрываются на фермах) -->
     <div id="snow-layer" class="snow-layer" aria-hidden="true"></div>
 
+    <!-- ФОН ЭКРАНА ПРОФИЛЯ -->
+    <div class="profile-bg" aria-hidden="true"></div>
+
     <!-- ЭКРАН ЗАГРУЗКИ (SPLASH SCREEN) -->
     <div id="splash-screen">
         <div class="splash-logo"></div>
@@ -71,14 +74,13 @@
                             <p>Заводи животных, расти огород и продавай продукты</p>
                         </div>
                     </div>
-                </div>
-
-                <div class="packs-block">
-                    <div class="packs-head">
-                        <h3>Паки</h3>
-                        <span>Открой пак и забери подарок</span>
+                    <div class="game-card clickable" id="btn-open-packs">
+                        <div class="game-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.8v8.4L12 20.5 4 16.2V7.8L12 3.5Z"></path><path d="M4 7.8 12 12l8-4.2M12 12v8.5"></path><path d="M8 5.6 16 10"></path></svg></div>
+                        <div class="game-info-text">
+                            <h3>Паки</h3>
+                            <p>Открой пак и забери подарок — от дешёвых до королевских</p>
+                        </div>
                     </div>
-                    <div class="packs-grid" id="packs-grid"></div>
                 </div>
             </section>
 
@@ -303,33 +305,24 @@
                 </div>
 
                 <div class="profile-status-card" id="profile-status-card">
-                    <div class="status-medal" id="status-medal">⭐</div>
+                    <div class="status-medal" id="status-medal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16.5 3 8.2l4.7 3.2L12 5l4.3 6.4L21 8.2l-1 8.3H4Z"></path><path d="M5 19.5h14"></path></svg></div>
                     <div class="status-info">
-                        <div class="status-top"><b id="status-name">Без статуса</b><span id="status-progress">0 / 50 000 ⭐</span></div>
+                        <div class="status-top"><b id="status-name">Без статуса</b><span class="status-progress-wrap"><span id="status-progress">0 / 50 000</span><svg class="mini-star" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.6l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.6l-5.1 2.7 1-5.7-4.1-4 5.7-.8L12 3.6Z"></path></svg></span></div>
                         <div class="status-bar"><i id="status-fill" style="width: 0%"></i></div>
                         <p class="status-hint" id="status-hint">Потрать 50 000 ⭐, чтобы получить бронзовый статус</p>
                     </div>
                 </div>
 
                 <div class="profile-stats-grid">
-                    <div class="pstat"><span class="pstat-ico">📅</span><b id="stat-days">1</b><span>Дней с нами</span></div>
-                    <div class="pstat"><span class="pstat-ico">🎁</span><b id="stat-packs">0</b><span>Паков открыто</span></div>
-                    <div class="pstat"><span class="pstat-ico">⭐</span><b id="stat-spent">0</b><span>Потрачено звёзд</span></div>
-                    <div class="pstat"><span class="pstat-ico">🏆</span><b id="stat-best">0</b><span>Лучший выигрыш</span></div>
+                    <div class="pstat"><span class="pstat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"></rect><path d="M3.5 10h17M8 3.2v3.2M16 3.2v3.2"></path></svg></span><b id="stat-days">1</b><span>Дней с нами</span></div>
+                    <div class="pstat"><span class="pstat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 20 7.8v8.4L12 20.5 4 16.2V7.8L12 3.5Z"></path><path d="M4 7.8 12 12l8-4.2M12 12v8.5"></path></svg></span><b id="stat-packs">0</b><span>Паков открыто</span></div>
+                    <div class="pstat"><span class="pstat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"></circle><path d="M12 7.6l1.4 2.9 3.2.4-2.3 2.2.6 3.2L12 14.8l-2.9 1.5.6-3.2-2.3-2.2 3.2-.4L12 7.6Z"></path></svg></span><b id="stat-spent">0</b><span>Потрачено звёзд</span></div>
+                    <div class="pstat"><span class="pstat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.6h8v4.1a4 4 0 0 1-8 0V4.6Z"></path><path d="M8 6.1H5.9a1.9 1.9 0 0 0 0 3.8H8"></path><path d="M16 6.1h2.1a1.9 1.9 0 0 1 0 3.8H16"></path><path d="M12 12.7v3.5"></path><path d="M9.6 16.2h4.8"></path><path d="M9 19.4h6"></path></svg></span><b id="stat-best">0</b><span>Лучший выигрыш</span></div>
                 </div>
 
                 <div class="profile-farm-line">
                     <span>🌾 Урожай: <b id="stat-harvest">0</b></span>
                     <span>💰 Заработано: <b id="stat-earned">0</b></span>
-                </div>
-
-                <div class="profile-cover">
-                    <img src="assets/profile-cover.jpg" alt="Farm Stars — Plush Pepe и ёлка" loading="lazy">
-                    <div class="profile-cover-shade"></div>
-                    <div class="profile-cover-caption">
-                        <div class="profile-cover-title">FARM STARS</div>
-                        <div class="profile-cover-sub">Новогодняя ферма желаний</div>
-                    </div>
                 </div>
 
                 <div class="profile-card">
@@ -352,7 +345,17 @@
                 </div>
             </section>
 
-            <!-- ВКЛАДКА 7: ПАК (ОТКРЫВАЕТСЯ ИЗ ИГР) -->
+            <!-- ВКЛАДКА 6: ВЫБОР ПАКОВ -->
+            <section id="screen-packs" class="screen">
+                <div class="pack-head">
+                    <button class="picker-back" id="btn-packs-back" aria-label="Назад">‹</button>
+                    <h2>Паки</h2>
+                </div>
+                <p class="pack-tagline">Выбери пак — внутри наклейки того, что может выпасть</p>
+                <div class="packs-grid" id="packs-grid"></div>
+            </section>
+
+            <!-- ВКЛАДКА 7: ПАК (ОТКРЫВАЕТСЯ ИЗ ПАКОВ) -->
             <section id="screen-pack" class="screen">
                 <div class="pack-screen-bg" id="pack-bg"></div>
                 <div class="pack-head">
@@ -361,21 +364,21 @@
                 </div>
                 <div class="pack-stage" id="pack-stage">
                     <div class="pack-box" id="pack-box">
-                        <div class="pack-flap"><span class="pack-brand">FARM STARS</span></div>
-                        <div class="pack-body">
-                            <span class="pack-brand">FARM STARS</span>
+                        <div class="pack-flap" id="pack-flap"><img id="pack-flap-img" alt=""></div>
+                        <div class="pack-body" id="pack-body">
+                            <img class="pack-art" id="pack-body-img" alt="">
                             <div class="pack-stickers" id="pack-stage-stickers"></div>
                         </div>
                         <div class="pack-reveal" id="pack-reveal"></div>
                     </div>
                 </div>
                 <p class="pack-tagline" id="pack-tagline"></p>
+                <button class="btn-action pack-open-btn" id="btn-pack-open">Открыть пак</button>
+                <p class="pack-status" id="pack-status"></p>
                 <div class="pack-contents">
                     <div class="pack-contents-head"><span>Содержимое</span><b id="pack-count">0</b></div>
                     <div class="pack-items" id="pack-items"></div>
                 </div>
-                <button class="btn-action pack-open-btn" id="btn-pack-open">Открыть пак</button>
-                <p class="pack-status" id="pack-status"></p>
             </section>
 
         </main>

@@ -1741,6 +1741,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (targetScreen) targetScreen.classList.add("active");
 
         document.body.classList.toggle("no-snow", screenId === "screen-farm" || screenId === "screen-world2");
+        document.body.classList.toggle("profile-open", screenId === "screen-profile");
 
         if (navScreenId) {
             document.querySelectorAll(".nav-item").forEach(button => {
@@ -2524,10 +2525,9 @@ document.addEventListener("DOMContentLoaded", () => {
         setText("stat-days", String(days));
         setText("stat-packs", String(opened));
         setText("stat-spent", formatStars(spent));
-        setText("stat-best", best ? formatStars(best) + " ⭐" : "—");
+        setText("stat-best", best ? formatStars(best) : "—");
 
         const card = document.getElementById("profile-status-card");
-        const medal = document.getElementById("status-medal");
         const name = document.getElementById("status-name");
         const progress = document.getElementById("status-progress");
         const hint = document.getElementById("status-hint");
@@ -2539,11 +2539,10 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         if (card) card.className = "profile-status-card tier-" + tier.cls;
-        if (medal) medal.textContent = tier.medal;
         if (name) name.textContent = tier.name;
 
         if (!tier.next) {
-            if (progress) progress.textContent = formatStars(spent) + " ⭐";
+            if (progress) progress.textContent = formatStars(spent);
             if (fill) fill.style.width = "100%";
             if (hint) hint.textContent = "Максимальный статус — золото! Спасибо за игру.";
             return;
@@ -2552,7 +2551,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const left = Math.max(0, tier.next - spent);
         const span = tier.next - tier.min;
         const pct = Math.max(0, Math.min(100, ((spent - tier.min) / span) * 100));
-        if (progress) progress.textContent = formatStars(spent) + " / " + formatStars(tier.next) + " ⭐";
+        if (progress) progress.textContent = formatStars(spent) + " / " + formatStars(tier.next);
         if (fill) fill.style.width = pct.toFixed(1) + "%";
         if (hint) hint.textContent = "Ещё " + formatStars(left) + " ⭐ — и статус станет выше";
     }
@@ -2613,10 +2612,15 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    const PACK_COLORS = { snow: "blue", frost: "green", royal: "gold" };
     const packsGrid = document.getElementById("packs-grid");
     const packScreenTitle = document.getElementById("pack-title");
     const packScreenBg = document.getElementById("pack-bg");
     const packBox = document.getElementById("pack-box");
+    const packFlapImg = document.getElementById("pack-flap-img");
+    const packBodyImg = document.getElementById("pack-body-img");
+    const btnOpenPacks = document.getElementById("btn-open-packs");
+    const btnPacksBack = document.getElementById("btn-packs-back");
     const packStageStickers = document.getElementById("pack-stage-stickers");
     const packReveal = document.getElementById("pack-reveal");
     const packTagline = document.getElementById("pack-tagline");
@@ -2634,6 +2638,10 @@ document.addEventListener("DOMContentLoaded", () => {
         return (pack.items || []).slice(0, 3).map(item => item.file);
     }
 
+    function packCardArt(style) {
+        return "assets/packs/pack-" + (PACK_COLORS[style] || "blue") + ".webp";
+    }
+
     function renderPacksGrid() {
         if (!packsGrid) return;
         packsGrid.innerHTML = "";
@@ -2643,9 +2651,14 @@ document.addEventListener("DOMContentLoaded", () => {
             card.dataset.style = pack.style;
             card.dataset.pack = pack.id;
 
-            const brand = document.createElement("span");
-            brand.className = "pack-card-brand";
-            brand.textContent = "FARM STARS";
+            const pouch = document.createElement("div");
+            pouch.className = "pack-card-pouch";
+
+            const art = document.createElement("img");
+            art.className = "pack-card-art";
+            art.src = packCardArt(pack.style);
+            art.alt = pack.name;
+            art.loading = "lazy";
 
             const stickers = document.createElement("div");
             stickers.className = "pack-card-stickers";
@@ -2657,6 +2670,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 stickers.appendChild(img);
             });
 
+            pouch.appendChild(art);
+            pouch.appendChild(stickers);
+
             const name = document.createElement("div");
             name.className = "pack-card-name";
             name.textContent = pack.name;
@@ -2665,8 +2681,7 @@ document.addEventListener("DOMContentLoaded", () => {
             price.className = "pack-card-price";
             price.textContent = formatStars(pack.price) + " ⭐";
 
-            card.appendChild(brand);
-            card.appendChild(stickers);
+            card.appendChild(pouch);
             card.appendChild(name);
             card.appendChild(price);
             card.addEventListener("click", () => openPackScreen(pack.id));
@@ -2737,12 +2752,15 @@ document.addEventListener("DOMContentLoaded", () => {
         activePack = PACKS.find(p => p.id === id) || null;
         if (!activePack) return;
 
+        const color = PACK_COLORS[activePack.style] || "blue";
         if (packScreenTitle) packScreenTitle.textContent = activePack.name;
         if (packScreenBg) packScreenBg.dataset.style = activePack.style;
         if (packBox) {
             packBox.dataset.style = activePack.style;
             packBox.classList.remove("opening", "opened");
         }
+        if (packFlapImg) packFlapImg.src = "assets/packs/pack-" + color + "-top.webp";
+        if (packBodyImg) packBodyImg.src = "assets/packs/pack-" + color + "-body.webp";
         if (packReveal) {
             packReveal.className = "pack-reveal";
             packReveal.innerHTML = "";
@@ -2900,8 +2918,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 620);
     }
 
+    if (btnOpenPacks) {
+        btnOpenPacks.addEventListener("click", () => switchToScreen("screen-packs", "screen-games"));
+    }
+    if (btnPacksBack) {
+        btnPacksBack.addEventListener("click", () => switchToScreen("screen-games", "screen-games"));
+    }
     if (btnPackBack) {
-        btnPackBack.addEventListener("click", () => switchToScreen("screen-games", "screen-games"));
+        btnPackBack.addEventListener("click", () => switchToScreen("screen-packs", "screen-games"));
     }
     if (btnPackOpen) {
         btnPackOpen.addEventListener("click", openActivePack);
