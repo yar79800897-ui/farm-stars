@@ -1,222 +1,247 @@
-/* Общий звук приложения: короткие синтезированные эффекты без файлов. */
+/* Общий звук приложения: реалистичные аудиофайлы из assets/sounds/
+   с предзагрузкой, кэшем, общим volume и безопасным стартом после жеста. */
 (function () {
+    // Путь считаем от расположения самого sfx.js, чтобы он работал и из world2/
+    var selfSrc = document.currentScript && document.currentScript.src;
+    var BASE = selfSrc ? selfSrc.replace(/[^/]+$/, "") + "assets/sounds/" : "assets/sounds/";
+    var FORMATS = ["ogg", "mp3", "webm"]; // порядок предпочтения (fallback)
+    var MIME = {
+        ogg: 'audio/ogg; codecs="vorbis"',
+        mp3: 'audio/mpeg',
+        webm: 'audio/webm; codecs="opus"'
+    };
+    var VOLUME = 0.82; // общий коэффициент громкости
+
+    /* Имена из world2 и короткие алиасы → имена файлов. */
+    var ALIAS = {
+        click: "tap",
+        plant: "plant", water: "water", harvest: "harvest", till: "till",
+        sleep: "sleep", level: "level", egg: "egg", buy: "buy",
+        buyErr: "buyErr", day: "day",
+        pack_fail: "pack_fail"
+    };
+
     var ctx = null;
+    var master = null;
+    var unlocked = false;
+    var preferredExt = null;
+    var rawCache = {};    // name -> {ext, attempt, buffer}
+    var bufferCache = {}; // name -> AudioBuffer
+    var loading = {};     // name -> Promise<ArrayBuffer>
+    var decoding = {};    // name -> Promise<AudioBuffer>
+    var htmlCache = {};   // name -> HTMLAudioElement (fallback без WebAudio / fetch)
+    var wheelNodes = [];  // запланированные узлы текущей трещотки
 
-    function audio() {
-        var Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) return null;
-        if (!ctx) {
-            try { ctx = new Ctx(); } catch (e) { ctx = null; }
+    function supportsAudio() {
+        return !!(window.AudioContext || window.webkitAudioContext);
+    }
+
+    function pickFormat() {
+        if (preferredExt) return preferredExt;
+        try {
+            var a = document.createElement("audio");
+            for (var i = 0; i < FORMATS.length; i++) {
+                var ext = FORMATS[i];
+                if (a.canPlayType && a.canPlayType(MIME[ext])) {
+                    preferredExt = ext;
+                    return ext;
+                }
+            }
+        } catch (e) { /* старый браузер */ }
+        preferredExt = "mp3";
+        return preferredExt;
+    }
+
+    function ensureCtx() {
+        if (!supportsAudio()) return null;
+        try {
+            if (!ctx) {
+                var Ctx = window.AudioContext || window.webkitAudioContext;
+                ctx = new Ctx();
+                master = ctx.createGain();
+                master.gain.value = VOLUME;
+                master.connect(ctx.destination);
+            }
+            return ctx;
+        } catch (e) { return null; }
+    }
+
+    function resumeCtx() {
+        var ac = ensureCtx();
+        if (ac && ac.state === "suspended") {
+            try { ac.resume().catch(function () {}); } catch (e) {}
         }
-        if (ctx && ctx.state === "suspended") ctx.resume();
-        return ctx;
+        return ac;
     }
 
-    function tone(freq, dur, opts) {
-        var ac = audio();
-        if (!ac) return;
-        opts = opts || {};
-        var t0 = ac.currentTime + (opts.delay || 0);
-        var osc = ac.createOscillator();
-        var gain = ac.createGain();
-        osc.type = opts.type || "sine";
-        osc.frequency.setValueAtTime(freq, t0);
-        if (opts.slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.slideTo), t0 + dur);
+    function activationKnown() {
+        try { return "userActivation" in navigator; } catch (e) { return false; }
+    }
 
-        var node = osc;
-        if (opts.lowpass) {
-            var lp = ac.createBiquadFilter();
-            lp.type = "lowpass";
-            lp.frequency.value = opts.lowpass;
-            osc.connect(lp);
-            node = lp;
+    function hasActivation() {
+        try {
+            return !!(navigator.userActivation && navigator.userActivation.hasBeenActive);
+        } catch (e) { return false; }
+    }
+
+    function isGestureAllowed() {
+        return unlocked || hasActivation();
+    }
+
+    /* Разогрев: из жеста (fromGesture=true) всегда разблокируем аудио, не
+       опираясь на navigator.userActivation — в части WebView его нет, из-за
+       чего звук ранее вообще не включался. Без жеста не создаём AudioContext,
+       если браузер сообщает об отсутствии активации (нет предупреждений). */
+    function warmup(fromGesture) {
+        if (!fromGesture && activationKnown() && !hasActivation()) return null;
+        unlocked = true;
+        var ac = resumeCtx();
+        // Декодируем то, что уже успело загрузиться до жеста
+        for (var name in rawCache) {
+            if (Object.prototype.hasOwnProperty.call(rawCache, name) && rawCache[name] && !bufferCache[name]) {
+                decode(name, rawCache[name].attempt);
+            }
         }
+        return ac;
+    }
 
-        var vol = opts.vol == null ? 0.06 : opts.vol;
-        gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.exponentialRampToValueAtTime(vol, t0 + (opts.attack == null ? 0.012 : opts.attack));
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        node.connect(gain).connect(ac.destination);
-        osc.start(t0);
-        osc.stop(t0 + dur + 0.03);
-
-        if (opts.vibrato) {
-            var lfo = ac.createOscillator();
-            var depth = ac.createGain();
-            lfo.frequency.value = opts.vibrato.rate || 6;
-            depth.gain.value = opts.vibrato.depth || 8;
-            lfo.connect(depth).connect(osc.frequency);
-            lfo.start(t0);
-            lfo.stop(t0 + dur + 0.03);
+    function formatOrder() {
+        var first = pickFormat();
+        var order = [first];
+        for (var i = 0; i < FORMATS.length; i++) {
+            if (FORMATS[i] !== first) order.push(FORMATS[i]);
         }
+        return order;
     }
 
-    function noiseBuffer(ac, dur) {
-        var len = Math.max(1, Math.floor(ac.sampleRate * dur));
-        var buf = ac.createBuffer(1, len, ac.sampleRate);
-        var data = buf.getChannelData(0);
-        for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-        return buf;
-    }
+    /* Загрузка сырого файла в кэш без создания AudioContext (не блокирует UI). */
+    function loadRaw(name, attempt) {
+        var file = ALIAS[name] || name;
+        if (rawCache[file]) return Promise.resolve(rawCache[file]);
+        if (loading[file]) return loading[file];
+        attempt = attempt || 0;
+        var ext = formatOrder()[attempt];
+        if (!ext) return Promise.resolve(null);
 
-    function noise(dur, vol, center, q, delay) {
-        var ac = audio();
-        if (!ac) return;
-        var t0 = ac.currentTime + (delay || 0);
-        var src = ac.createBufferSource();
-        src.buffer = noiseBuffer(ac, dur);
-        var filter = ac.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.value = center || 900;
-        filter.Q.value = q || 1;
-        var gain = ac.createGain();
-        gain.gain.setValueAtTime(vol || 0.05, t0);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        src.connect(filter).connect(gain).connect(ac.destination);
-        src.start(t0);
-    }
-
-    /* Голос с двумя формантами: гораздо ближе к животному, чем чистый тон. */
-    function voice(o) {
-        var ac = audio();
-        if (!ac) return;
-        var t0 = ac.currentTime + (o.delay || 0);
-        var dur = o.dur;
-        var src = ac.createOscillator();
-        src.type = o.wave || "sawtooth";
-        src.frequency.setValueAtTime(o.f0, t0);
-        if (o.f0Mid) src.frequency.linearRampToValueAtTime(o.f0Mid, t0 + dur * 0.45);
-        if (o.f0End) src.frequency.linearRampToValueAtTime(o.f0End, t0 + dur);
-
-        if (o.vibrato) {
-            var lfo = ac.createOscillator();
-            var depth = ac.createGain();
-            lfo.frequency.setValueAtTime(o.vibrato.rate, t0);
-            depth.gain.setValueAtTime(o.vibrato.depth, t0);
-            if (o.vibrato.depthEnd) depth.gain.linearRampToValueAtTime(o.vibrato.depthEnd, t0 + dur);
-            lfo.connect(depth).connect(src.frequency);
-            lfo.start(t0);
-            lfo.stop(t0 + dur + 0.05);
-        }
-
-        var out = ac.createGain();
-        out.gain.setValueAtTime(0.0001, t0);
-        out.gain.exponentialRampToValueAtTime(o.vol || 0.07, t0 + (o.attack || 0.04));
-        out.gain.setValueAtTime(o.vol || 0.07, t0 + dur * (o.hold == null ? 0.55 : o.hold));
-        out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
-        [[o.f1, o.q1 || 6, 1], [o.f2, o.q2 || 10, o.g2 == null ? 0.45 : o.g2]].forEach(function (spec) {
-            if (!spec[0]) return;
-            var bp = ac.createBiquadFilter();
-            bp.type = "bandpass";
-            bp.frequency.value = spec[0];
-            bp.Q.value = spec[1];
-            var g = ac.createGain();
-            g.gain.value = spec[2];
-            src.connect(bp).connect(g).connect(out);
-        });
-
-        var dry = ac.createGain();
-        dry.gain.value = o.body == null ? 0.18 : o.body;
-        src.connect(dry).connect(out);
-
-        out.connect(ac.destination);
-        src.start(t0);
-        src.stop(t0 + dur + 0.05);
-
-        if (o.breath) {
-            var bs = ac.createBufferSource();
-            bs.buffer = noiseBuffer(ac, dur);
-            var bf = ac.createBiquadFilter();
-            bf.type = "bandpass";
-            bf.frequency.value = o.breathCenter || 900;
-            bf.Q.value = 1.2;
-            var bg = ac.createGain();
-            bg.gain.setValueAtTime(o.breath, t0);
-            bg.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * 0.9);
-            bs.connect(bf).connect(bg).connect(ac.destination);
-            bs.start(t0);
-        }
-    }
-
-    function chicken() {
-        // короткое «ко-ко»: шумовой щелчок + гортанный слог
-        noise(0.02, 0.05, 2600, 9, 0);
-        voice({ f0: 780, f0End: 520, dur: 0.075, f1: 1250, f2: 2500, vol: 0.05, attack: 0.006, hold: 0.35, body: 0.1 });
-        noise(0.015, 0.03, 3000, 10, 0.12);
-        voice({ f0: 700, f0End: 430, dur: 0.08, f1: 1150, f2: 2300, vol: 0.042, attack: 0.006, hold: 0.3, body: 0.08, delay: 0.13 });
-        voice({ f0: 620, f0End: 400, dur: 0.07, f1: 1050, f2: 2100, vol: 0.03, attack: 0.006, hold: 0.3, body: 0.06, delay: 0.27 });
-    }
-
-    function cow() {
-        voice({
-            f0: 138, f0Mid: 148, f0End: 104,
-            dur: 0.95, f1: 470, q1: 5, f2: 980, q2: 9, g2: 0.5,
-            vol: 0.075, attack: 0.09, hold: 0.6, body: 0.28,
-            vibrato: { rate: 5.2, depth: 2.5 },
-            breath: 0.012, breathCenter: 700
-        });
-    }
-
-    function pig() {
-        // два коротких хрюканья с быстрой пульсацией
-        for (var i = 0; i < 2; i++) {
-            var d = i * 0.17;
-            voice({
-                f0: 175, f0End: 130, dur: 0.11,
-                f1: 520, q1: 4, f2: 1150, q2: 7, g2: 0.4,
-                vol: 0.06, attack: 0.008, hold: 0.35, body: 0.22,
-                vibrato: { rate: 26, depth: 22 },
-                delay: d
+        loading[file] = fetch(BASE + file + "." + ext, { cache: "force-cache" })
+            .then(function (r) {
+                if (!r.ok) throw new Error("http " + r.status);
+                return r.arrayBuffer();
+            })
+            .then(function (buf) {
+                rawCache[file] = { ext: ext, attempt: attempt, buffer: buf };
+                delete loading[file];
+                if (ctx && unlocked) decode(file, attempt);
+                return rawCache[file];
+            })
+            .catch(function () {
+                delete loading[file];
+                return loadRaw(name, attempt + 1);
             });
-            noise(0.07, 0.045, 650, 2.5, d);
-        }
+        return loading[file];
     }
 
-    function sheep() {
-        voice({
-            f0: 430, f0Mid: 470, f0End: 360,
-            dur: 0.62, f1: 800, q1: 5, f2: 1900, q2: 9, g2: 0.45,
-            vol: 0.055, attack: 0.03, hold: 0.5, body: 0.16,
-            vibrato: { rate: 9, depth: 26, depthEnd: 12 },
-            breath: 0.02, breathCenter: 1400
+    function decode(name, attempt) {
+        var file = ALIAS[name] || name;
+        if (bufferCache[file]) return Promise.resolve(bufferCache[file]);
+        if (decoding[file]) return decoding[file];
+        var ac = ensureCtx();
+        var rec = rawCache[file];
+        if (!ac || !rec) return Promise.resolve(null);
+        attempt = rec.attempt == null ? (attempt || 0) : rec.attempt;
+        decoding[file] = new Promise(function (resolve) {
+            try {
+                ac.decodeAudioData(rec.buffer.slice(0), function (buf) {
+                    bufferCache[file] = buf;
+                    delete decoding[file];
+                    resolve(buf);
+                }, function () {
+                    delete decoding[file];
+                    // формат не поддержан декодером — пробуем следующий
+                    rawCache[file] = null;
+                    loadRaw(name, attempt + 1).then(function (next) {
+                        return next ? decode(file, attempt + 1) : null;
+                    }).then(resolve);
+                });
+            } catch (e) {
+                delete decoding[file];
+                resolve(null);
+            }
+        });
+        return decoding[file];
+    }
+
+    function getBuffer(name) {
+        var file = ALIAS[name] || name;
+        if (bufferCache[file]) return Promise.resolve(bufferCache[file]);
+        return loadRaw(name).then(function (rec) {
+            if (!rec || !unlocked) return null;
+            return decode(file);
         });
     }
 
-    function bee() {
-        var ac = audio();
-        if (!ac) return;
-        var t0 = ac.currentTime;
-        var dur = 0.55;
-        var osc = ac.createOscillator();
-        osc.type = "sawtooth";
-        osc.frequency.value = 205;
-        var fm = ac.createOscillator();
-        var fmDepth = ac.createGain();
-        fm.frequency.value = 31;
-        fmDepth.gain.value = 14;
-        fm.connect(fmDepth).connect(osc.frequency);
+    /* Fallback для file://, браузеров без fetch/decodeAudioData и сбоев загрузки. */
+    function playHtml(name) {
+        var file = ALIAS[name] || name;
+        var ext = (rawCache[file] && rawCache[file].ext) || pickFormat();
+        var key = file + "." + ext;
+        var el = htmlCache[key];
+        if (!el) {
+            el = new Audio();
+            el.preload = "auto";
+            el.src = BASE + key;
+            htmlCache[key] = el;
+        }
+        try {
+            el.pause();
+            el.currentTime = 0;
+            el.volume = VOLUME;
+            var p = el.play();
+            if (p && p.catch) p.catch(function () {});
+        } catch (e) { /* тишина */ }
+    }
 
-        var bp = ac.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.value = 850;
-        bp.Q.value = 2.2;
+    function playBuffer(buf, when, opts) {
+        var ac = resumeCtx();
+        if (!ac || !buf || !master) return null;
+        opts = opts || {};
+        try {
+            var src = ac.createBufferSource();
+            src.buffer = buf;
+            src.playbackRate.value = opts.rate || 1;
+            var g = ac.createGain();
+            g.gain.value = opts.gain == null ? 1 : opts.gain;
+            src.connect(g).connect(master);
+            var t0 = Math.max(ac.currentTime, when == null ? ac.currentTime : when);
+            src.start(t0);
+            return src;
+        } catch (e) { return null; }
+    }
 
-        var gain = ac.createGain();
-        gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.exponentialRampToValueAtTime(0.05, t0 + 0.06);
-        gain.gain.setValueAtTime(0.05, t0 + dur * 0.7);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-
-        var trem = ac.createOscillator();
-        var tremDepth = ac.createGain();
-        trem.frequency.value = 12;
-        tremDepth.gain.value = 0.02;
-        trem.connect(tremDepth).connect(gain.gain);
-
-        osc.connect(bp).connect(gain).connect(ac.destination);
-        osc.start(t0); trem.start(t0);
-        osc.stop(t0 + dur + 0.05); trem.stop(t0 + dur + 0.05);
+    function play(name, opts) {
+        if (!name) return;
+        if (!unlocked && hasActivation()) warmup();
+        if (!isGestureAllowed()) return;
+        var file = ALIAS[name] || name;
+        opts = opts || {};
+        var buf = bufferCache[file];
+        if (buf) {
+            playBuffer(buf, opts.when, {
+                rate: opts.rate == null ? (0.97 + Math.random() * 0.06) : opts.rate,
+                gain: opts.gain == null ? 1 : opts.gain
+            });
+            return;
+        }
+        getBuffer(file).then(function (b) {
+            if (b) {
+                playBuffer(b, opts.when, {
+                    rate: opts.rate == null ? (0.97 + Math.random() * 0.06) : opts.rate,
+                    gain: opts.gain == null ? 1 : opts.gain
+                });
+            } else {
+                playHtml(file);
+            }
+        });
     }
 
     /* Решение кубической кривой Безье, как у CSS transition. */
@@ -231,30 +256,76 @@
         }
         return function (x) {
             var lo = 0, hi = 1, t = x;
-            for (var i = 0; i < 40; i++) {
+            for (var i = 0; i < 36; i++) {
                 t = (lo + hi) / 2;
-                var cx = curveX(t);
-                if (cx < x) lo = t; else hi = t;
+                if (curveX(t) < x) lo = t; else hi = t;
             }
             return curveY(t);
         };
     }
 
-    /* Трещотка колеса: щелчки идут ровно по замедлению вращения. */
-    function wheelTicks(durationMs, totalDeg) {
-        var ac = audio();
-        if (!ac) return;
-        var total = (durationMs || 4000) / 1000;
-        var deg = Math.max(360, totalDeg || 1900);
-        var ease = bezierEase(0.1, 0.8, 0.1, 1);
+    function stopWheel() {
+        for (var i = 0; i < wheelNodes.length; i++) {
+            try { wheelNodes[i].stop(); } catch (e) {}
+        }
+        wheelNodes = [];
+    }
 
-        // время, когда колесо довернулось до угла angle
+    /* Синтез одного щелчка трещотки (как в исходной версии sfx.js). */
+    function wheelClick(ac, t0, vol) {
+        // шумовой щелчок: полосовой фильтр 2600 Гц, Q=9
+        var len = Math.max(1, Math.floor(ac.sampleRate * 0.018));
+        var nb = ac.createBuffer(1, len, ac.sampleRate);
+        var nd = nb.getChannelData(0);
+        for (var i = 0; i < len; i++) nd[i] = Math.random() * 2 - 1;
+        var ns = ac.createBufferSource();
+        ns.buffer = nb;
+        var bp = ac.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = 2600;
+        bp.Q.value = 9;
+        var ng = ac.createGain();
+        ng.gain.setValueAtTime(Math.max(0.0002, vol), t0);
+        ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.018);
+        ns.connect(bp).connect(ng).connect(master);
+        ns.start(t0);
+        ns.stop(t0 + 0.02);
+
+        // короткий «квадрат» 1800 Гц для механического оттенка
+        var osc = ac.createOscillator();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(1800, t0);
+        var og = ac.createGain();
+        og.gain.setValueAtTime(0.0001, t0);
+        og.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * 0.5), t0 + 0.002);
+        og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.012);
+        osc.connect(og).connect(master);
+        osc.start(t0);
+        osc.stop(t0 + 0.015);
+
+        wheelNodes.push(ns, osc);
+    }
+
+    /* Трещотка колеса: щелчки идут ровно по кривой замедления CSS-вращения.
+       ease — необязательный массив [x1,y1,x2,y2] для другого колеса (краш). */
+    function wheel(durationMs, totalDeg, ease) {
+        if (!unlocked && hasActivation()) warmup();
+        if (!isGestureAllowed()) return;
+        stopWheel();
+        var ac = resumeCtx();
+        if (!ac || !master) return;
+        var total = Math.max(0.3, Math.min(12, (durationMs || 4000) / 1000));
+        var deg = Math.max(360, totalDeg || 1900);
+        var e = ease && ease.length === 4 ? ease : [0.1, 0.8, 0.1, 1];
+        var curve = bezierEase(e[0], e[1], e[2], e[3]);
+        var base = ac.currentTime; // старт в тот же момент, что и CSS transition
+
         function timeForAngle(angle) {
             var target = Math.min(1, angle / deg);
             var lo = 0, hi = 1;
             for (var i = 0; i < 32; i++) {
                 var mid = (lo + hi) / 2;
-                if (ease(mid) < target) lo = mid; else hi = mid;
+                if (curve(mid) < target) lo = mid; else hi = mid;
             }
             return hi * total;
         }
@@ -268,74 +339,46 @@
             if (t - lastT < minGap && t < total * 0.9) continue;
             lastT = t;
             var speed = 1 - t / total;
-            var vol = 0.045 * (0.55 + 0.45 * speed);
-            noise(0.018, vol, 2600, 9, t);
-            tone(1800, 0.012, { type: "square", vol: vol * 0.5, delay: t });
+            var vol = 0.055 * (0.55 + 0.45 * speed);
+            wheelClick(ac, base + t, vol);
         }
         if (lastT < total * 0.92) {
-            noise(0.02, 0.03, 2400, 10, total * 0.96);
+            wheelClick(ac, base + total * 0.965, 0.045);
         }
+    }
+
+    function preload(names) {
+        (names || []).forEach(function (n) { loadRaw(n); });
     }
 
     var SFX = {
-        play: function (name) {
-            switch (name) {
-                case "tap": tone(520, 0.05, { type: "triangle", vol: 0.04 }); break;
-                case "collect": tone(660, 0.09, { type: "triangle", vol: 0.06 }); tone(990, 0.1, { type: "triangle", vol: 0.045, delay: 0.06 }); break;
-                case "coin": tone(880, 0.08, { type: "square", vol: 0.045 }); tone(1320, 0.1, { type: "square", vol: 0.04, delay: 0.07 }); break;
-                case "error": tone(220, 0.16, { type: "sawtooth", vol: 0.045, slideTo: 140 }); break;
-                case "win": tone(660, 0.12, { vol: 0.06 }); tone(880, 0.12, { vol: 0.06, delay: 0.1 }); tone(1180, 0.26, { vol: 0.055, delay: 0.2 }); break;
-                case "lose": tone(300, 0.22, { type: "triangle", vol: 0.05, slideTo: 150 }); break;
-                case "riser": crashSpin(); break;
-                case "chicken": chicken(); break;
-                case "cow": cow(); break;
-                case "pig": pig(); break;
-                case "sheep": sheep(); break;
-                case "bee": bee(); break;
-            }
-        },
-
-        /* Трещотка колеса: durationMs и полный угол поворота. */
-        wheel: function (durationMs, totalDeg) {
-            wheelTicks(durationMs, totalDeg);
-        }
+        play: play,
+        wheel: wheel,
+        openPack: function () { play("open_pack"); },
+        warmup: warmup,
+        preload: preload,
+        stopWheel: stopWheel,
+        setVolume: function (v) { VOLUME = Math.max(0, Math.min(1, v)); if (master) master.gain.value = VOLUME; }
     };
 
-    /* Раскрутка стрелки в краше: короткое тихое «вжух». */
-    function crashSpin() {
-        var ac = audio();
-        if (!ac) return;
-        var t0 = ac.currentTime;
-        var dur = 0.45;
-
-        var whoosh = ac.createBufferSource();
-        whoosh.buffer = noiseBuffer(ac, dur);
-        var bp = ac.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.Q.value = 1.1;
-        bp.frequency.setValueAtTime(500, t0);
-        bp.frequency.linearRampToValueAtTime(1700, t0 + 0.16);
-        bp.frequency.linearRampToValueAtTime(420, t0 + dur);
-        var gain = ac.createGain();
-        gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.linearRampToValueAtTime(0.032, t0 + 0.07);
-        gain.gain.linearRampToValueAtTime(0.012, t0 + 0.26);
-        gain.gain.linearRampToValueAtTime(0.0001, t0 + dur);
-        whoosh.connect(bp).connect(gain).connect(ac.destination);
-        whoosh.start(t0);
-
-        var thump = ac.createOscillator();
-        thump.type = "sine";
-        thump.frequency.setValueAtTime(110, t0);
-        thump.frequency.exponentialRampToValueAtTime(60, t0 + 0.22);
-        var thumpGain = ac.createGain();
-        thumpGain.gain.setValueAtTime(0.0001, t0);
-        thumpGain.gain.linearRampToValueAtTime(0.014, t0 + 0.03);
-        thumpGain.gain.linearRampToValueAtTime(0.0001, t0 + 0.24);
-        thump.connect(thumpGain).connect(ac.destination);
-        thump.start(t0);
-        thump.stop(t0 + 0.3);
-    }
-
     window.Sfx = SFX;
+
+    /* Разогрев на любом пользовательском жесте (capture — раньше обработчиков кнопок).
+       Без once: повторный жест размораживает AudioContext, если его усыпил WebView. */
+    var once = function () { warmup(true); };
+    document.addEventListener("pointerdown", once, { capture: true, passive: true });
+    document.addEventListener("touchstart", once, { capture: true, passive: true });
+    document.addEventListener("touchend", once, { capture: true, passive: true });
+    document.addEventListener("click", once, { capture: true, passive: true });
+    document.addEventListener("keydown", once, { capture: true });
+
+    /* Предзагрузка часто используемых звуков при старте, без блокировки UI. */
+    var startLoad = function () {
+        preload(["win", "lose", "coin", "tap", "open_pack", "pack_fail", "wheel_tick", "riser"]);
+    };
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", startLoad, { once: true });
+    } else {
+        setTimeout(startLoad, 0);
+    }
 })();

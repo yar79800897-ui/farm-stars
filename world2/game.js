@@ -1,7 +1,7 @@
 /* =====================================================================
    ПИКСЕЛЬНАЯ ФЕРМА
    Полностью самодостаточная игра: canvas-графика рисуется кодом,
-   звук — синтезом WebAudio, прогресс — localStorage + облако (Python).
+   звук — аудиофайлы через общий Sfx, прогресс — localStorage + облако (Python).
    ===================================================================== */
 (() => {
 'use strict';
@@ -375,71 +375,20 @@ async function loadLeaderboard() {
 }
 
 /* =====================================================================
-   ЗВУК (WebAudio, без файлов)
+   ЗВУК: общие аудиофайлы через window.Sfx (см. ../sfx.js)
+   Все имена мира сохранены; state.sound продолжает управлять звуком.
    ===================================================================== */
-let audioCtx = null;
 function ensureAudio() {
   if (!state || !state.sound) return null;
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
+    return window.Sfx ? window.Sfx.warmup() : null;
   } catch (e) { return null; }
 }
-function tone(freq, dur, type, vol, delay, slideTo) {
-  const ac = ensureAudio();
-  if (!ac) return;
-  try {
-    const t0 = ac.currentTime + (delay || 0);
-    const osc = ac.createOscillator();
-    const gain = ac.createGain();
-    osc.type = type || 'square';
-    osc.frequency.setValueAtTime(freq, t0);
-    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
-    gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol || 0.04), t0 + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    osc.connect(gain).connect(ac.destination);
-    osc.start(t0); osc.stop(t0 + dur + 0.03);
-  } catch (e) { /* тишина */ }
-}
-function noiseBurst(dur, vol, freq) {
-  const ac = ensureAudio();
-  if (!ac) return;
-  try {
-    const len = Math.max(1, Math.floor(ac.sampleRate * dur));
-    const buffer = ac.createBuffer(1, len, ac.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = ac.createBufferSource();
-    src.buffer = buffer;
-    const filter = ac.createBiquadFilter();
-    filter.type = 'bandpass'; filter.frequency.value = freq || 900;
-    const gain = ac.createGain();
-    gain.gain.value = vol || 0.04;
-    gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
-    src.connect(filter).connect(gain).connect(ac.destination);
-    src.start();
-  } catch (e) { /* тишина */ }
-}
-const SFX = {
-  click:   () => tone(620, 0.045, 'square', 0.022),
-  plant:   () => { tone(330, 0.07, 'triangle', 0.05); tone(470, 0.08, 'triangle', 0.04, 0.06); },
-  water:   () => { noiseBurst(0.2, 0.05, 1300); tone(720, 0.13, 'sine', 0.022, 0, 980); },
-  harvest: () => { tone(660, 0.08, 'square', 0.035); tone(880, 0.1, 'square', 0.03, 0.07); tone(1180, 0.12, 'triangle', 0.025, 0.14); },
-  coin:    () => { tone(990, 0.07, 'square', 0.032); tone(1320, 0.12, 'square', 0.026, 0.06); },
-  error:   () => tone(170, 0.11, 'sawtooth', 0.035, 0, 120),
-  till:    () => { noiseBurst(0.1, 0.04, 520); tone(230, 0.07, 'triangle', 0.03); },
-  sleep:   () => [392, 523, 659].forEach((f, i) => tone(f, 0.4, 'sine', 0.035, i * 0.15)),
-  level:   () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.04, i * 0.09)),
-  egg:     () => { tone(820, 0.07, 'sine', 0.035); tone(1030, 0.09, 'sine', 0.03, 0.06); },
-  buy:     () => { tone(520, 0.06, 'square', 0.032); tone(780, 0.09, 'square', 0.028, 0.06); },
-  buyErr:  () => { tone(250, 0.08, 'square', 0.03); tone(190, 0.12, 'square', 0.03, 0.08); }
-};
 function playSound(name) {
   if (!state || !state.sound) return;
-  const fn = SFX[name];
-  if (fn) { try { fn(); } catch (e) { /* тишина */ } }
+  if (window.Sfx) {
+    try { window.Sfx.play(name); } catch (e) { /* тишина */ }
+  }
 }
 
 /* =====================================================================

@@ -1,5 +1,11 @@
 document.addEventListener("DOMContentLoaded", () => {
-    
+
+    // Разогрев аудио на первом пользовательском жесте и ненавязчивая предзагрузка
+    document.addEventListener("pointerdown", () => {
+        if (window.Sfx) Sfx.warmup();
+    }, { once: true, capture: true });
+    if (window.Sfx) Sfx.preload(["win", "lose", "coin", "tap", "open_pack", "pack_fail", "wheel_tick"]);
+
     // Инициализация Telegram WebApp. Скрипт грузится асинхронно, поэтому ждём его
     // появления, но не блокируем приложение дольше двух секунд.
     let tgUser = null;
@@ -1141,7 +1147,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const totalRotation = 360 * 4 + landingAngle;
 
         setStatus("Крутим стрелку... Подарок: " + giftName, "#ccff00");
-        if (window.Sfx) Sfx.play("riser");
+        if (window.Sfx) {
+            Sfx.play("riser");
+            // та же трещотка, что и на колесе желаний, по кривой стрелки краша
+            Sfx.wheel(2800, totalRotation, [0.15, 0.85, 0.15, 1]);
+        }
 
         if (upgradePointer) {
             upgradePointer.style.transition = "";
@@ -1225,9 +1235,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // ==========================================================================
     // Впиши свои данные, когда бот и приём платежей будут готовы.
     const CONFIG = {
-        supportHandle: "@username",
-        depositHandle: "@username",
-        managerHandle: "@username",
+        supportHandle: "@Vladislav_Vstoree",
+        depositHandle: "@Vladislav_Vstoree",
+        managerHandle: "@Vladislav_Vstoree",
         payLinks: {
             stars: "",
             ton: "",
@@ -1972,7 +1982,10 @@ document.addEventListener("DOMContentLoaded", () => {
             if (piece !== ".") {
                 const chip = document.createElement("span");
                 chip.className = "piece " + (piece === "w" || piece === "W" ? "white" : "black");
-                if (piece === "W" || piece === "B") chip.textContent = "♛";
+                if (piece === "W" || piece === "B") {
+                    chip.classList.add("king");
+                    chip.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 18.4h16.8l1.2-10.2-4.7 3.3L12 4.2 7.1 11.5 2.4 8.2l1.2 10.2Z"></path><path d="M3.2 20.2h17.6v1.4H3.2z"></path></svg>';
+                }
                 cell.appendChild(chip);
             }
 
@@ -2828,7 +2841,7 @@ document.addEventListener("DOMContentLoaded", () => {
             sub.textContent = "В этот раз без подарка";
             packReveal.appendChild(title);
             packReveal.appendChild(sub);
-            if (window.Sfx) Sfx.play("lose");
+            if (window.Sfx) Sfx.play("pack_fail");
         }
     }
 
@@ -2854,7 +2867,7 @@ document.addEventListener("DOMContentLoaded", () => {
             packBox.classList.remove("opened");
             packBox.classList.add("opening");
         }
-        if (window.Sfx) Sfx.wheel(800, 360);
+        if (window.Sfx) Sfx.play("open_pack");
 
         let result = null;
         let errorText = "";

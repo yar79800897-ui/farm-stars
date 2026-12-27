@@ -2251,7 +2251,8 @@ h2 {
 
 .checkers-board {
     display: grid;
-    grid-template-columns: repeat(8, 1fr);
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: repeat(8, minmax(0, 1fr));
     width: min(100%, 55vh, 430px);
     aspect-ratio: 1 / 1;
     border-radius: 14px;
@@ -2265,6 +2266,9 @@ h2 {
     display: flex;
     align-items: center;
     justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
     cursor: default;
 }
 
@@ -2316,6 +2320,15 @@ h2 {
     position: absolute;
     inset: 17%;
     border-radius: 50%;
+    pointer-events: none;
+}
+
+.checkers-board .piece svg {
+    position: relative;
+    z-index: 1;
+    width: 58%;
+    height: 58%;
+    display: block;
     pointer-events: none;
 }
 
@@ -2870,41 +2883,41 @@ body.no-snow .snow-layer { display: none; }
 }
 
 .pack-card-stickers img:nth-child(1) {
-    left: 8%;
+    left: 4%;
     top: 22%;
-    width: 34%;
+    width: 44%;
     transform: rotate(-12deg);
     z-index: 1;
 }
 
 .pack-card-stickers img:nth-child(2) {
-    right: 6%;
+    right: 3%;
     top: 21%;
-    width: 36%;
+    width: 46%;
     transform: rotate(8deg);
     z-index: 1;
 }
 
 .pack-card-stickers img:nth-child(3) {
     left: 50%;
-    top: 40%;
-    width: 40%;
+    top: 39%;
+    width: 52%;
     transform: translateX(-50%) rotate(-4deg);
     z-index: 2;
 }
 
 .pack-card-stickers img:nth-child(4) {
-    left: 7%;
-    top: 60%;
-    width: 38%;
+    left: 3%;
+    top: 58%;
+    width: 48%;
     transform: rotate(-8deg);
     z-index: 1;
 }
 
 .pack-card-stickers img:nth-child(5) {
-    right: 5%;
-    top: 59%;
-    width: 36%;
+    right: 2%;
+    top: 57%;
+    width: 46%;
     transform: rotate(9deg);
     z-index: 1;
 }
@@ -3012,41 +3025,41 @@ body.no-snow .snow-layer { display: none; }
 }
 
 .pack-stickers img:nth-child(1) {
-    left: 7%;
-    top: 3%;
-    width: 36%;
+    left: 5%;
+    top: 2%;
+    width: 44%;
     transform: rotate(-12deg);
     z-index: 1;
 }
 
 .pack-stickers img:nth-child(2) {
-    right: 5%;
-    top: 2%;
-    width: 38%;
+    right: 3%;
+    top: 1%;
+    width: 46%;
     transform: rotate(8deg);
     z-index: 1;
 }
 
 .pack-stickers img:nth-child(3) {
     left: 50%;
-    top: 31%;
-    width: 43%;
+    top: 30%;
+    width: 52%;
     transform: translateX(-50%) rotate(-4deg);
     z-index: 2;
 }
 
 .pack-stickers img:nth-child(4) {
-    left: 6%;
-    top: 57%;
-    width: 40%;
+    left: 4%;
+    top: 55%;
+    width: 48%;
     transform: rotate(-8deg);
     z-index: 1;
 }
 
 .pack-stickers img:nth-child(5) {
-    right: 5%;
-    top: 56%;
-    width: 38%;
+    right: 3%;
+    top: 54%;
+    width: 46%;
     transform: rotate(9deg);
     z-index: 1;
 }
